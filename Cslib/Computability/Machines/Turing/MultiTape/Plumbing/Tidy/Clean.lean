@@ -197,13 +197,13 @@ lemma runsWithin_track (p : tm.RunPath input) (hV : ∀ c ∈ p, ∀ i, c.workTa
     ∃ C', (track tm mark).RunsWithin C C' p.length (Fin.append V V) ∧
       Tracks origin mark V p.last C' := by
   induction p using RelSeries.inductionOn' with
-  | singleton c => exact ⟨C, .refl (hC.workTapePos_mem (hV c ⟨0, rfl⟩)), hC⟩
+  | singleton c => exact ⟨C, .refl _, hC⟩
   | snoc p c h ih =>
     have hV' d (hd : d ∈ p) := hV d (RelSeries.mem_snoc.mpr (.inl hd))
     obtain ⟨C', hrun, hC'⟩ := ih hV' (by simpa using hC)
     obtain ⟨C'', hstep, hC''⟩ := hC'.step h (hV' _ p.last_mem)
-    exact ⟨C'', by simpa using hrun.trans (.single hstep (hC'.workTapePos_mem (hV' _ p.last_mem))
-      (hC''.workTapePos_mem (hV c (RelSeries.mem_snoc.mpr (.inr rfl))))), by simpa using hC''⟩
+    exact ⟨C'', hrun.trans (.single ⟨hstep,
+      hC''.workTapePos_mem (hV c (RelSeries.mem_snoc.mpr (.inr rfl)))⟩), by simpa using hC''⟩
 
 /-- Blank word tapes, as pairs of tapes. -/
 lemma wordsCfg_eq_pairCfg (q : Option State) (out : List Symbol) :
@@ -220,7 +220,8 @@ lemma mark_runsWithin (g : Option Symbol → Option Symbol)
     (sweep (fun _ => false) id id 1 g 0).RunsWithin (pairCfg (some ()) ip W H x out)
       (pairCfg none ip W H' x out) 1 (Fin.append S S) := by
   obtain rfl : H' = _ := funext fun i => (hH i).symm
-  simpa using sweep_runsWithin_one (e := 0) (fun _ => rfl) hS (by simpa using hS)
+  simpa only [SignType.coe_zero, add_zero] using
+    sweep_runsWithin_one (e := 0) (fun _ => rfl) (by simpa using hS)
 
 end Tidy
 
@@ -263,10 +264,11 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
   have hS0 i : (0 : ℤ) ∈ S i := hS i (Finset.mem_Icc.mpr (by have := h0 i; lia))
   have hVS i : p.visitedByTapeHead i ⊆ S i :=
     (Finset.subset_insert _ _).trans (Finset.subset_insert _ _)
-  obtain ⟨Q, hQh, hQl, hQt, hQS⟩ :=
+  obtain ⟨Q, hQh, hQl, hQt, hQS⟩ := MultiTapeNTM.RunsWithin.exists_runPath
     ((((((mark_runsWithin (input := input) (ip := 1) (W := fun _ _ => none) (out := [])
       (fun _ => some origin) (fun _ => helperTape_zero) hS0).seq rfl
-    (h₁.mono le_rfl fun j => by cases j using Fin.addCases <;> simpa using hVS _)).seq rfl
+    (h₁.map id fun _ _ h => ⟨h.1, fun j => (show Fin.append _ _ j ⊆ Fin.append S S j by
+      cases j using Fin.addCases <;> simpa using hVS _) (h.2 j)⟩)).seq rfl
     (mark_runsWithin (fun h => some (h.getD mark)) (fun i => (hinv i).update_helperTape)
       fun i => hVS i (hV _ p.last_mem i))).seq rfl
     (sweep_runsWithin (by decide) (m := fun i => (R i - x i + 1).toNat) (n := s)
@@ -277,9 +279,9 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
       fun i => walks_erase hom (h0 i) (hLR i).blank (hS i))).seq rfl
     (sweep_runsWithin (by decide) (m := fun i => (1 - L i).toNat) (n := s)
       (fun i => by have := hn i; have := h0 i; lia) fun i => walks_home (h0 i) (hS i))).seq rfl
-    ((runsWithin_rewindInput (pairCfg none p.last.inputPos (fun _ _ => none) (fun _ _ => none)
-      (fun _ => 0) p.last.output)).mono le_rfl
-      fun j => Finset.singleton_subset_iff.mpr (pairCfg_workTapePos_mem.mpr hS0 j))
+    (runsWithin_rewindInput (pairCfg none p.last.inputPos (fun _ _ => none) (fun _ _ => none)
+      (fun _ => 0) p.last.output) (pairCfg_workTapePos_mem.mpr hS0)))
+    (pairCfg_workTapePos_mem.mpr hS0)
   -- the input head moved at most `t` cells
   have hip := inputPos_last_runPath_le p
   simp only [hp0, MultiTapeNTM.initCfg, Cfg.init, Fin.val_one] at hip

@@ -100,13 +100,11 @@ lemma step_sweep : (sweep go fW fH d gH e).step (pairCfg (some ()) ip W H x out)
 
 /-- A sweep in which no pair goes rewrites the helper cell under each head by `gH` and moves every
 pair by `e`, in one step. -/
-theorem sweep_runsWithin_one (hstop : ∀ i, go (H i (x i)) = false) (hS : ∀ i, x i ∈ S i)
-    (hS' : ∀ i, x i + e ∈ S i) :
+theorem sweep_runsWithin_one (hstop : ∀ i, go (H i (x i)) = false) (hS : ∀ i, x i + e ∈ S i) :
     (sweep go fW fH d gH e).RunsWithin (pairCfg (some ()) ip W H x out)
       (pairCfg none ip W (fun i => Function.update (H i) (x i) (gH (H i (x i))))
         (fun i => x i + e) out) 1 (Fin.append S S) :=
-  .single (step_iff.mpr (by rw [step_sweep, ite_eq_left hstop])) (pairCfg_workTapePos_mem.mpr hS)
-    (pairCfg_workTapePos_mem.mpr hS')
+  .single ⟨step_iff.mpr (by rw [step_sweep, ite_eq_left hstop]), pairCfg_workTapePos_mem.mpr hS⟩
 
 variable {f : Option Symbol → Option Symbol} {T : ℤ → Option Symbol} {z : ℤ} {n : ℕ}
 
@@ -180,10 +178,10 @@ theorem sweep_runsWithin (hd : d ≠ 0) {m : Fin k → ℕ} {n : ℕ} (hn : ∀ 
   have hrun j (hj : j ≤ Finset.univ.sup m) :
       (sweep go fW fH d gH e).RunsWithin (c 0) (c j) j (Fin.append S S) := by
     induction j with
-    | zero => exact .refl (hc 0)
+    | zero => exact .refl _
     | succ j ih =>
       obtain ⟨i₀, -, hi₀⟩ := Finset.lt_sup_iff.mp (Nat.lt_of_succ_le hj)
-      refine (ih (by lia)).trans (.single (step_iff.mpr ?_) (hc j) (hc (j + 1)))
+      refine (ih (by lia)).trans (.single ⟨step_iff.mpr ?_, hc (j + 1)⟩)
       rw [step_sweep, ite_eq_right fun h => by simpa [hgo, hi₀] using h i₀]
       -- a pair that goes has walked one more cell, the others as many as before
       have hmin i : min (j + 1) (m i) = if j < m i then min j (m i) + 1 else min j (m i) := by
@@ -196,8 +194,10 @@ theorem sweep_runsWithin (hd : d ≠ 0) {m : Fin k → ℕ} {n : ℕ} (hn : ∀ 
     min_eq_right (Finset.le_sup (f := m) (Finset.mem_univ i))
   have hlast : (sweep go fW fH d gH e).RunsWithin (c (Finset.univ.sup m)) _ 1 (Fin.append S S) :=
     sweep_runsWithin_one (fun i => by simpa [hm, walked_self hd] using (h i).stop)
-      (pairCfg_workTapePos_mem.mp (hc _)) fun i => by simpa [hm] using (h i).mem_pos
-  simpa [c, hm, walked_self hd] using ((hrun _ le_rfl).trans hlast).mono
-    (Nat.succ_le_succ (Finset.sup_le fun i _ => hn i)) fun _ => subset_rfl
+      fun i => by simpa [hm] using (h i).mem_pos
+  have hrun := Relation.RelatesWithinSteps.mono
+    (Nat.succ_le_succ (Finset.sup_le fun i _ => hn i)) ((hrun _ le_rfl).trans hlast)
+  simpa only [c, hm, walked_self hd, Nat.zero_min, walked_zero, Nat.cast_zero, mul_zero, add_zero]
+    using hrun
 
 end Turing.MultiTapeTM
