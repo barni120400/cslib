@@ -163,7 +163,7 @@ variable {V S : Fin k → Finset ℤ} {tm : MultiTapeTM k Symbol State}
 lemma Tracks.workTapePos_mem (hC : Tracks origin mark V c C) (hc : ∀ i, c.workTapePos i ∈ S i) :
     ∀ j, C.workTapePos j ∈ Fin.append S S j := by
   obtain ⟨l, r, rfl, -⟩ := hC
-  exact pairCfg_workTapePos_mem.mpr hc
+  exact forall_append_mem_append.mpr hc
 
 /-- **Tracking a step.** A step of `tm` from a configuration with its heads in `V` is a step of
 `track tm mark`, which marks the cells it leaves. -/
@@ -281,8 +281,8 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
     (sweep_runsWithin (by decide) (m := fun i => (1 - L i).toNat) (n := s)
       (fun i => by have := hn i; have := h0 i; lia) fun i => walks_home (h0 i) (hS i))).seq rfl
     (runsWithin_rewindInput (pairCfg none p.last.inputPos (fun _ _ => none) (fun _ _ => none)
-      (fun _ => 0) p.last.output) (pairCfg_workTapePos_mem.mpr hS0)))
-    (pairCfg_workTapePos_mem.mpr hS0)
+      (fun _ => 0) p.last.output) (forall_append_mem_append.mpr hS0)))
+    (forall_append_mem_append.mpr hS0)
   -- the input head moved at most `t` cells
   have hip := inputPos_last_runPath_le p
   simp only [hp0, MultiTapeNTM.initCfg, Cfg.init, Fin.val_one] at hip

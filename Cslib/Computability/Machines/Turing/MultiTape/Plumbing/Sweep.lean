@@ -59,9 +59,10 @@ lemma eq_pairCfg {c : Cfg (k + k) Symbol State input} (hq : c.state = q) (hip : 
   Cfg.ext hq hip (funext <| Fin.addCases (by simpa using hW) (by simpa using hH))
     (funext <| Fin.addCases (by simpa using hx) (by simpa using hx')) hout
 
-/-- Both heads of every pair are in `S` exactly when the position of every pair is. -/
-lemma pairCfg_workTapePos_mem :
-    (∀ l, (pairCfg q ip W H x out).workTapePos l ∈ Fin.append S S l) ↔ ∀ i, x i ∈ S i :=
+/-- Both heads of every pair, which stand at `x`, are in `S` exactly when the position of every
+pair is. -/
+lemma forall_append_mem_append :
+    (∀ l, Fin.append x x l ∈ Fin.append S S l) ↔ ∀ i, x i ∈ S i :=
   ⟨fun h i => by simpa using h (Fin.castAdd k i),
     fun h => Fin.addCases (by simpa using h) (by simpa using h)⟩
 
@@ -104,7 +105,7 @@ theorem sweep_runsWithin_one (hstop : ∀ i, go (H i (x i)) = false) (hS : ∀ i
     (sweep go fW fH d gH e).RunsWithin (pairCfg (some ()) ip W H x out)
       (pairCfg none ip W (fun i => Function.update (H i) (x i) (gH (H i (x i))))
         (fun i => x i + e) out) 1 (Fin.append S S) :=
-  .single ⟨step_iff.mpr (by rw [step_sweep, ite_eq_left hstop]), pairCfg_workTapePos_mem.mpr hS⟩
+  .single ⟨step_iff.mpr (by rw [step_sweep, ite_eq_left hstop]), forall_append_mem_append.mpr hS⟩
 
 variable {f : Option Symbol → Option Symbol} {T : ℤ → Option Symbol} {z : ℤ} {n : ℕ}
 
@@ -174,7 +175,7 @@ theorem sweep_runsWithin (hd : d ≠ 0) {m : Fin k → ℕ} {n : ℕ} (hn : ∀ 
     · simpa [hj, min_eq_left hj.le] using (h i).walk j hj
     · simpa [hj, min_eq_right (not_lt.mp hj)] using (h i).stop
   have hc j : ∀ l, (c j).workTapePos l ∈ Fin.append S S l :=
-    pairCfg_workTapePos_mem.mpr fun i => (h i).mem _ (min_le_right _ _)
+    forall_append_mem_append.mpr fun i => (h i).mem _ (min_le_right _ _)
   have hrun j (hj : j ≤ Finset.univ.sup m) :
       (sweep go fW fH d gH e).RunsWithin (c 0) (c j) j (Fin.append S S) := by
     induction j with
