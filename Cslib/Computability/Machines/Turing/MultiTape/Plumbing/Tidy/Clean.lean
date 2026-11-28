@@ -101,7 +101,7 @@ lemma update_helperTape_zero :
   grind
 
 /-- Marking the cell left of the marks extends them to it. -/
-lemma update_helperTape_pred (hl : l ≤ 0) :
+lemma update_helperTape_pred (h0 : l ≤ 0 ∧ 0 ≤ r) :
     Function.update (helperTape origin mark l r) (l - 1) (some mark) =
       helperTape origin mark (l - 1) r := by
   funext z
@@ -309,7 +309,8 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
     (fun i => by have := hn i; have := (hLR i).pos_le; lia)
     fun i => walks_left ⟨min_le_right _ _, le_max_right _ _⟩ (hS i))
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_rewriteHelpers (fun _ => some mark)
-    (fun i => update_helperTape_pred (h0 i).1) fun i => hS i (by simp))
+    (fun i => update_helperTape_pred (h0 i))
+    fun i => hS i (Finset.mem_Icc.mpr ⟨le_rfl, by have := h0 i; lia⟩))
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs (by decide)
     (m := fun i => (R i - L i + 2).toNat) (n := s + 1) (fun i => by have := hn i; lia)
     fun i => walks_erase hom (h0 i) (hLR i).blank (hS i))
