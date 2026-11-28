@@ -264,11 +264,12 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
   have hS0 i : (0 : ℤ) ∈ S i := hS i (Finset.mem_Icc.mpr (by have := h0 i; lia))
   have hVS i : p.visitedByTapeHead i ⊆ S i :=
     (Finset.subset_insert _ _).trans (Finset.subset_insert _ _)
+  have h₁ : (track tm mark).RunsWithin _ _ p.length (Fin.append S S) :=
+    h₁.map id fun _ _ h => ⟨h.1, fun j => (show Fin.append _ _ j ⊆ Fin.append S S j by
+      cases j using Fin.addCases <;> simpa using hVS _) (h.2 j)⟩
   obtain ⟨Q, hQh, hQl, hQt, hQS⟩ := MultiTapeNTM.RunsWithin.exists_runPath
-    ((((((mark_runsWithin (input := input) (ip := 1) (W := fun _ _ => none) (out := [])
-      (fun _ => some origin) (fun _ => helperTape_zero) hS0).seq rfl
-    (h₁.map id fun _ _ h => ⟨h.1, fun j => (show Fin.append _ _ j ⊆ Fin.append S S j by
-      cases j using Fin.addCases <;> simpa using hVS _) (h.2 j)⟩)).seq rfl
+    (((((((mark_runsWithin (input := input) (ip := 1) (W := fun _ _ => none) (out := [])
+      (fun _ => some origin) (fun _ => helperTape_zero) hS0).seq rfl h₁).seq rfl
     (mark_runsWithin (fun h => some (h.getD mark)) (fun i => (hinv i).update_helperTape)
       fun i => hVS i (hV _ p.last_mem i))).seq rfl
     (sweep_runsWithin (by decide) (m := fun i => (R i - x i + 1).toNat) (n := s)
