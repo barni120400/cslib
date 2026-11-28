@@ -289,7 +289,7 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
     (Finset.subset_insert _ _).trans (Finset.subset_insert _ _)
   -- the phases before rewinding the input, joined
   have hq := exists_runPath_mark (input := input) (ip := 1) (W := fun _ _ => none) (out := [])
-    (fun _ => some origin) (fun _ => helperTape_zero) hS0
+    (fun _ => some origin) (fun _ => helperTape_zero (mark := mark)) hS0
   have hq := exists_runPath_seq_mem (tm₁ := track tm mark) hq rfl ⟨P, hPh, hPl, hPlen.le,
     fun D hD j => (show Fin.append _ _ j ⊆ Fin.append S S j by
       cases j using Fin.addCases <;> simpa using hVS _) (hP D hD j)⟩
