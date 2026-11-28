@@ -75,13 +75,17 @@ namespace Tidy
 variable {origin mark : Symbol} {T T' W : ℤ → Option Symbol} {V S : Finset ℤ} {l r x x' : ℤ}
 
 /-- A helper tape marking `[l, r]`: `origin` at `0` and `mark` on the other cells. -/
+@[local grind =]
 def helperTape (origin mark : Symbol) (l r z : ℤ) : Option Symbol :=
   if l ≤ z ∧ z ≤ r then some (if z = 0 then origin else mark) else none
+
+attribute [local grind =] walked Function.update_apply SignType.coe_zero SignType.coe_one
+  SignType.coe_neg_one
 
 lemma helperTape_zero :
     Function.update (fun _ => none) 0 (some origin) = helperTape origin mark 0 0 := by
   funext z
-  grind [helperTape, Function.update_apply]
+  grind
 
 /-- The marks `[l, r]` on the helper of a tape `T` with its head at `x`: they contain the origin,
 lie in `V`, reach to the cells next to the head and contain the nonblank cells of `T`. -/
@@ -106,7 +110,7 @@ lemma Marked.update_helperTape (h : Marked V T x l r) :
       helperTape origin mark (min l x) (max r x) := by
   obtain ⟨hl, hr, hlx, hxr, -, -⟩ := h
   funext z
-  grind [helperTape, Function.update_apply]
+  grind
 
 /-- A step that marks the cell `x ∈ V` under the head, changes the tape only there and moves the
 head by at most one cell keeps the tape marked. -/
@@ -127,9 +131,7 @@ lemma Marked.step (h : Marked V T x l r) (hx : x ∈ V) (hT : ∀ z, z ≠ x →
 lemma walks_right (hx : l ≤ x ∧ x ≤ r) (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
     Walks Option.isSome id id 1 id (-1) W (helperTape origin mark l r) W
       (helperTape origin mark l r) x r (r - x + 1).toNat S := by
-  constructor <;> intros <;> (try funext z) <;> (try refine hS ?_) <;>
-    grind [walked, helperTape, Function.update_apply, SignType.coe_zero, SignType.coe_one,
-      SignType.coe_neg_one]
+  constructor <;> grind
 
 /-- Walking left from the right end of the marks past their left end, erasing the work tape and
 every mark but the origin. -/
@@ -138,17 +140,13 @@ lemma walks_erase [DecidableEq Symbol] (hom : origin ≠ mark) (h0 : l ≤ 0 ∧
     Walks Option.isSome (fun _ => none) (fun h => if h = some origin then h else none) (-1) id 0 W
       (helperTape origin mark l r) (fun _ => none) (helperTape origin mark 0 0) r (l - 1)
       (r - l + 1).toNat S := by
-  constructor <;> intros <;> (try funext z) <;> (try refine hS ?_) <;>
-    grind [walked, helperTape, Function.update_apply, SignType.coe_zero, SignType.coe_one,
-      SignType.coe_neg_one]
+  constructor <;> grind
 
 /-- Walking right from left of the marks to the origin, and erasing it. -/
 lemma walks_home (h0 : l ≤ 0 ∧ 0 ≤ r) (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
     Walks Option.isNone id id 1 (fun _ => none) 0 (fun _ => none) (helperTape origin mark 0 0)
       (fun _ => none) (fun _ => none) (l - 1) 0 (1 - l).toNat S := by
-  constructor <;> intros <;> (try funext z) <;> (try refine hS ?_) <;>
-    grind [walked, helperTape, Function.update_apply, SignType.coe_zero, SignType.coe_one,
-      SignType.coe_neg_one]
+  constructor <;> grind
 
 variable (origin mark) in
 /-- `C` is `c` with a helper for every work tape, whose marks `[l i, r i]` lie in `V i`. -/
