@@ -200,7 +200,7 @@ theorem exists_runPath_sweep (hd : d ≠ 0) {m : Fin k → ℕ} {n : ℕ} (hn : 
     rw [step_sweep, ite_eq_left fun i => by simpa [walked_self hd] using (h i).stop]
     simp only [walked_self hd]
   exact ⟨p.snoc _ hstep, by simpa [c] using hh, by simp,
-    by simpa [hlen] using Finset.sup_le fun i _ => hn i, fun _ hc' =>
+    by simpa [hlen] using hn, fun _ hc' =>
       (RelSeries.mem_snoc.mp hc').elim (hp _)
         (· ▸ forall_append_mem_append.mpr fun i => (h i).mem_pos)⟩
 
