@@ -7,6 +7,7 @@ Authors: Aviv Bar Natan
 module
 
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Sequential
+public import Cslib.Foundations.Data.Fin.Tuple
 
 /-!
 # Sweeping pairs of work tapes
@@ -23,11 +24,13 @@ and moves by `e`, and the machine halts.
 * `Turing.MultiTapeTM.pairCfg`: a configuration of `k` pairs of tapes.
 * `Turing.MultiTapeTM.sweep`: the sweeping machine.
 * `Turing.MultiTapeTM.walked`: a tape after a walk that rewrites the cells it leaves.
+* `Turing.MultiTapeTM.Walks`: what the sweep does to one pair.
 
 ## Main results
 
-* `Turing.MultiTapeTM.sweep_runsWithin`: if pair `i` meets the first cell failing `go` after
-  `m i ≤ n` cells, the machine runs to the walked tapes in at most `n + 1` steps.
+* `Turing.MultiTapeTM.step_sweep`: a step of the sweep.
+* `Turing.MultiTapeTM.sweep_runsWithin`: if every pair walks at most `n` cells, the machine runs to
+  the walked tapes in at most `n + 1` steps.
 -/
 
 @[expose] public section
@@ -38,15 +41,29 @@ variable {k : ℕ} {Symbol State : Type*} {input : List Symbol}
 
 /-- The configuration of `k` pairs of tapes: work tape `i` holds `W i`, its helper holds `H i`, and
 both heads of pair `i` stand at `x i`. -/
-@[simps]
+@[simps -fullyApplied]
 def pairCfg (q : Option State) (ip : Fin (input.length + 2)) (W H : Fin k → ℤ → Option Symbol)
     (x : Fin k → ℤ) (out : List Symbol) : Cfg (k + k) Symbol State input :=
   ⟨q, ip, Fin.append W H, Fin.append x x, out⟩
 
-/-- `Fin.append` at `i.addNat k`, the simp normal form of `Fin.natAdd k i` in `Fin (k + k)`. -/
-@[simp] lemma _root_.Fin.append_addNat {α : Sort*} (u v : Fin k → α) (i : Fin k) :
-    Fin.append u v (i.addNat k) = v i := by
-  rw [← Fin.natAdd_eq_addNat, Fin.append_right]
+variable {q : Option State} {ip : Fin (input.length + 2)} {W H W' H' : Fin k → ℤ → Option Symbol}
+  {x y : Fin k → ℤ} {out : List Symbol} {S : Fin k → Finset ℤ}
+
+/-- A configuration is a configuration of pairs if it agrees with it on every tape of every
+pair. -/
+lemma eq_pairCfg {c : Cfg (k + k) Symbol State input} (hq : c.state = q) (hip : c.inputPos = ip)
+    (hW : ∀ i, c.workTapes (Fin.castAdd k i) = W i) (hH : ∀ i, c.workTapes (Fin.natAdd k i) = H i)
+    (hx : ∀ i, c.workTapePos (Fin.castAdd k i) = x i)
+    (hx' : ∀ i, c.workTapePos (Fin.natAdd k i) = x i) (hout : c.output = out) :
+    c = pairCfg q ip W H x out :=
+  Cfg.ext hq hip (funext <| Fin.addCases (by simpa using hW) (by simpa using hH))
+    (funext <| Fin.addCases (by simpa using hx) (by simpa using hx')) hout
+
+/-- Both heads of every pair are in `S` exactly when the position of every pair is. -/
+lemma pairCfg_workTapePos_mem :
+    (∀ l, (pairCfg q ip W H x out).workTapePos l ∈ Fin.append S S l) ↔ ∀ i, x i ∈ S i :=
+  ⟨fun h i => by simpa using h (Fin.castAdd k i),
+    fun h => Fin.addCases (by simpa using h) (by simpa using h)⟩
 
 /-- The sweeping machine. While some pair reads a helper symbol `h` with `go h`, every such pair
 writes `fW` of its work symbol and `fH h`, and moves by `d`; the other pairs wait. Once no pair
@@ -61,98 +78,126 @@ def sweep (go : Option Symbol → Bool) (fW fH : Option Symbol → Option Symbol
       ⟨0, Fin.append (fun i => if go (h i) then (some (fW (w (Fin.castAdd k i))), d) else (none, 0))
         fun i => if go (h i) then (some (fH (h i)), d) else (none, 0), none, some ()⟩
 
-variable {d : SignType} {f : Option Symbol → Option Symbol} {x : ℤ} {n : ℕ}
-  {T : ℤ → Option Symbol}
+variable {go : Option Symbol → Bool} {fW fH gH : Option Symbol → Option Symbol} {d e : SignType}
 
-/-- The tape `T` after walking `n` cells from `x` in direction `d`, rewriting each cell left by
+/-- **A step of the sweep.** If no pair goes, every pair rewrites its helper cell by `gH` and moves
+by `e`, and the machine halts. Otherwise every pair that goes rewrites its cells by `fW` and `fH`
+and moves by `d`. -/
+lemma step_sweep : (sweep go fW fH d gH e).step (pairCfg (some ()) ip W H x out) =
+    if ∀ i, go (H i (x i)) = false then
+      pairCfg none ip W (fun i => Function.update (H i) (x i) (gH (H i (x i))))
+        (fun i => x i + e) out
+    else pairCfg (some ()) ip
+      (fun i => if go (H i (x i)) then Function.update (W i) (x i) (fW (W i (x i))) else W i)
+      (fun i => if go (H i (x i)) then Function.update (H i) (x i) (fH (H i (x i))) else H i)
+      (fun i => if go (H i (x i)) then x i + d else x i) out := by
+  rw [step_of_state rfl]
+  simp only [sweep, tr_ofTr, Cfg.workTapeSymbols, pairCfg_workTapes, pairCfg_workTapePos,
+    Fin.append_right, Fin.append_left]
+  split_ifs <;>
+    refine eq_pairCfg rfl (by simp [Action.apply]) ?_ ?_ ?_ ?_ (by simp [Action.apply]) <;>
+    intro i <;> by_cases h : go (H i (x i)) <;> simp [Action.apply, h]
+
+/-- A sweep in which no pair goes rewrites the helper cell under each head by `gH` and moves every
+pair by `e`, in one step. -/
+theorem sweep_runsWithin_one (hstop : ∀ i, go (H i (x i)) = false) (hS : ∀ i, x i ∈ S i)
+    (hS' : ∀ i, x i + e ∈ S i) :
+    (sweep go fW fH d gH e).RunsWithin (pairCfg (some ()) ip W H x out)
+      (pairCfg none ip W (fun i => Function.update (H i) (x i) (gH (H i (x i))))
+        (fun i => x i + e) out) 1 (Fin.append S S) :=
+  .single (step_iff.mpr (by rw [step_sweep, ite_eq_left hstop])) (pairCfg_workTapePos_mem.mpr hS)
+    (pairCfg_workTapePos_mem.mpr hS')
+
+variable {f : Option Symbol → Option Symbol} {T : ℤ → Option Symbol} {z : ℤ} {n : ℕ}
+
+/-- The tape `T` after walking `n` cells from `z` in direction `d`, rewriting each cell left by
 `f`. -/
-def walked (d : SignType) (f : Option Symbol → Option Symbol) (x : ℤ) (n : ℕ)
-    (T : ℤ → Option Symbol) (z : ℤ) : Option Symbol :=
-  if 0 ≤ d * (z - x) ∧ d * (z - x) < n then f (T z) else T z
+def walked (d : SignType) (f : Option Symbol → Option Symbol) (z : ℤ) (n : ℕ)
+    (T : ℤ → Option Symbol) (u : ℤ) : Option Symbol :=
+  if 0 ≤ d * (u - z) ∧ d * (u - z) < n then f (T u) else T u
 
-@[simp] lemma walked_zero : walked d f x 0 T = T := by
-  funext z
+@[simp] lemma walked_zero : walked d f z 0 T = T := by
+  funext u
   simp [walked]
 
-@[simp] lemma walked_id : walked d id x n T = T := by
-  funext z
+@[simp] lemma walked_id : walked d id z n T = T := by
+  funext u
   simp [walked]
 
-private lemma walked_self (hd : d ≠ 0) : walked d f x n T (x + d * n) = T (x + d * n) := by
+private lemma walked_self (hd : d ≠ 0) : walked d f z n T (z + d * n) = T (z + d * n) := by
   rcases d <;> simp_all [walked]
 
 private lemma walked_succ (hd : d ≠ 0) :
-    walked d f x (n + 1) T =
-      Function.update (walked d f x n T) (x + d * n) (f (T (x + d * n))) := by
-  funext z
+    walked d f z (n + 1) T =
+      Function.update (walked d f z n T) (z + d * n) (f (walked d f z n T (z + d * n))) := by
+  funext u
+  rw [walked_self hd]
   rcases d <;> simp_all [walked, Function.update_apply] <;> split_ifs <;> grind
 
-variable {go : Option Symbol → Bool} {fW fH gH : Option Symbol → Option Symbol} {e : SignType}
-  {ip : Fin (input.length + 2)} {W H W' H' : Fin k → ℤ → Option Symbol} {x y : Fin k → ℤ}
-  {out : List Symbol}
+/-- **What a sweep does to one pair.** A pair with work tape `W`, helper `H` and heads at `z` reads
+helper symbols satisfying `go` on its first `m` cells in direction `d` and fails `go` on the next,
+so the sweep leaves it with the tapes `W'` and `H'` and its heads at `z'`. The cells it walks over
+and the cell it ends on are in `S`. -/
+structure Walks (go : Option Symbol → Bool) (fW fH : Option Symbol → Option Symbol) (d : SignType)
+    (gH : Option Symbol → Option Symbol) (e : SignType) (W H W' H' : ℤ → Option Symbol)
+    (z z' : ℤ) (m : ℕ) (S : Finset ℤ) : Prop where
+  /-- the helper satisfies `go` on the first `m` cells -/
+  walk : ∀ j < m, go (H (z + d * j))
+  /-- the helper fails `go` on the next cell -/
+  stop : go (H (z + d * m)) = false
+  /-- the work tape, rewritten by `fW` on the cells walked over -/
+  work : walked d fW z m W = W'
+  /-- the helper, rewritten by `fH` on the cells walked over and by `gH` on the next -/
+  helper : Function.update (walked d fH z m H) (z + d * m) (gH (H (z + d * m))) = H'
+  /-- the heads move by `e` from the cell they stop on -/
+  pos : z + d * m + e = z'
+  /-- the cells walked over, and the next, are in `S` -/
+  mem : ∀ j ≤ m, z + d * j ∈ S
+  /-- the cell the heads end on is in `S` -/
+  mem_pos : z' ∈ S
 
-/-- **The run of a sweep.** If pair `i` reads helper symbols satisfying `go` on its first
-`m i ≤ n` cells in direction `d` and fails `go` on the next, the sweep walks each pair over those
-cells, leaving the tapes `W'` and `H'` and the heads at `y`, in at most `n + 1` steps. The heads
-stay in `S` if the cells walked over and the ends are in `S`. -/
-theorem sweep_runsWithin (hd : d ≠ 0) (m : Fin k → ℕ) {n : ℕ} (hn : ∀ i, m i ≤ n)
-    (hgo : ∀ i, ∀ j < m i, go (H i (x i + d * j)))
-    (hstop : ∀ i, go (H i (x i + d * m i)) = false)
-    (hW : ∀ i, walked d fW (x i) (m i) (W i) = W' i)
-    (hH : ∀ i, Function.update (walked d fH (x i) (m i) (H i)) (x i + d * m i)
-      (gH (H i (x i + d * m i))) = H' i)
-    (hy : ∀ i, x i + d * m i + e = y i) {S : Fin k → Finset ℤ}
-    (hS : ∀ i, ∀ j ≤ m i, x i + d * j ∈ S i) (hS' : ∀ i, y i ∈ S i) :
+/-- **The run of a sweep.** If pair `i` walks `m i ≤ n` cells, the sweep runs to the tapes and
+heads its pairs are left with, in at most `n + 1` steps. -/
+theorem sweep_runsWithin (hd : d ≠ 0) {m : Fin k → ℕ} {n : ℕ} (hn : ∀ i, m i ≤ n)
+    (h : ∀ i, Walks go fW fH d gH e (W i) (H i) (W' i) (H' i) (x i) (y i) (m i) (S i)) :
     (sweep go fW fH d gH e).RunsWithin (pairCfg (some ()) ip W H x out)
       (pairCfg none ip W' H' y out) (n + 1) (Fin.append S S) := by
-  obtain rfl : W' = _ := funext fun i => (hW i).symm
-  obtain rfl : H' = _ := funext fun i => (hH i).symm
-  obtain rfl : y = _ := funext fun i => (hy i).symm
+  obtain rfl : W' = _ := funext fun i => (h i).work.symm
+  obtain rfl : H' = _ := funext fun i => (h i).helper.symm
+  obtain rfl : y = _ := funext fun i => (h i).pos.symm
   -- the configuration after `j` steps, while some pair walks: pair `i` has walked `min j (m i)`
   let c (j : ℕ) : Cfg (k + k) Symbol Unit input := pairCfg (some ()) ip
     (fun i => walked d fW (x i) (min j (m i)) (W i))
-    (fun i => walked d fH (x i) (min j (m i)) (H i)) (fun i => x i + d * min j (m i)) out
-  have hgo' j i : go (walked d fH (x i) (min j (m i)) (H i) (x i + d * (min j (m i) : ℕ))) =
+    (fun i => walked d fH (x i) (min j (m i)) (H i)) (fun i => x i + d * (min j (m i) : ℕ)) out
+  have hgo j i : go (walked d fH (x i) (min j (m i)) (H i) (x i + d * (min j (m i) : ℕ))) =
       decide (j < m i) := by
     rw [walked_self hd]
-    by_cases h : j < m i
-    · simpa [h, min_eq_left h.le] using hgo i j h
-    · simpa [h, min_eq_right (not_lt.mp h)] using hstop i
-  have hstep j (hj : j < Finset.univ.sup m) : (sweep go fW fH d gH e).Step (c j) (c (j + 1)) := by
-    obtain ⟨i₀, -, hi₀⟩ := Finset.lt_sup_iff.mp hj
-    have hrun : ¬ ∀ i, decide (j < m i) = false := fun h => by simpa [hi₀] using h i₀
-    rw [step_iff, step_of_state rfl]
-    simp only [c, sweep, tr_ofTr, Cfg.workTapeSymbols, pairCfg_workTapes, pairCfg_workTapePos,
-      Fin.append_right, Fin.append_left, hgo', hrun, ite_false]
-    refine Cfg.ext rfl (by simp [Action.apply]) (funext fun l => ?_) (funext fun l => ?_)
-      (by simp [Action.apply]) <;> refine Fin.addCases (fun i => ?_) (fun i => ?_) l <;>
-      by_cases h : j < m i <;>
-      simp [Action.apply, pairCfg, h, walked_succ hd, walked_self hd, add_assoc, mul_add,
-        show j < m i → min (j + 1) (m i) = j + 1 by omega,
-        show j < m i → min j (m i) = j by omega, show ¬j < m i → min (j + 1) (m i) = m i by omega,
-        show ¬j < m i → min j (m i) = m i by omega]
-  have hlast : (sweep go fW fH d gH e).Step (c (Finset.univ.sup m)) (pairCfg none ip
-      (fun i => walked d fW (x i) (m i) (W i))
-      (fun i => Function.update (walked d fH (x i) (m i) (H i)) (x i + d * m i)
-        (gH (H i (x i + d * m i)))) (fun i => x i + d * m i + e) out) := by
-    rw [step_iff, step_of_state rfl]
-    simp only [c, fun i => min_eq_right (Finset.le_sup (f := m) (Finset.mem_univ i)), sweep,
-      tr_ofTr, Cfg.workTapeSymbols, pairCfg_workTapes, pairCfg_workTapePos, Fin.append_right,
-      walked_self hd, hstop, implies_true, ite_true]
-    refine Cfg.ext rfl (by simp [Action.apply]) (funext fun l => ?_) (funext fun l => ?_)
-      (by simp [Action.apply]) <;> refine Fin.addCases (fun i => ?_) (fun i => ?_) l <;>
-      simp [Action.apply, pairCfg]
-  -- every head of every configuration stays in `S`
-  have hc j : ∀ l, (c j).workTapePos l ∈ Fin.append S S l := Fin.addCases
-    (fun i => by simpa [c] using hS i _ (min_le_right _ _))
-    (fun i => by simpa [c] using hS i _ (min_le_right _ _))
+    by_cases hj : j < m i
+    · simpa [hj, min_eq_left hj.le] using (h i).walk j hj
+    · simpa [hj, min_eq_right (not_lt.mp hj)] using (h i).stop
+  have hc j : ∀ l, (c j).workTapePos l ∈ Fin.append S S l :=
+    pairCfg_workTapePos_mem.mpr fun i => (h i).mem _ (min_le_right _ _)
   have hrun j (hj : j ≤ Finset.univ.sup m) :
       (sweep go fW fH d gH e).RunsWithin (c 0) (c j) j (Fin.append S S) := by
     induction j with
     | zero => exact .refl (hc 0)
-    | succ j ih => exact (ih (by omega)).trans (.single (hstep j hj) (hc j) (hc (j + 1)))
-  simpa [c] using ((hrun _ le_rfl).trans (.single hlast (hc _)
-    (Fin.addCases (by simpa using hS' ·) (by simpa using hS' ·)))).mono
+    | succ j ih =>
+      obtain ⟨i₀, -, hi₀⟩ := Finset.lt_sup_iff.mp (Nat.lt_of_succ_le hj)
+      refine (ih (by lia)).trans (.single (step_iff.mpr ?_) (hc j) (hc (j + 1)))
+      rw [step_sweep, ite_eq_right fun h => by simpa [hgo, hi₀] using h i₀]
+      -- a pair that goes has walked one more cell, the others as many as before
+      have hmin i : min (j + 1) (m i) = if j < m i then min j (m i) + 1 else min j (m i) := by
+        split_ifs <;> lia
+      simp only [c, hgo, hmin, decide_eq_true_eq]
+      congr 1 <;> funext i <;> by_cases hj : j < m i <;>
+        simp [hj, walked_succ hd, mul_add, add_assoc]
+  -- once every pair has stopped, the last step rewrites the helper cells and moves the heads
+  have hm i : min (Finset.univ.sup m) (m i) = m i :=
+    min_eq_right (Finset.le_sup (f := m) (Finset.mem_univ i))
+  have hlast : (sweep go fW fH d gH e).RunsWithin (c (Finset.univ.sup m)) _ 1 (Fin.append S S) :=
+    sweep_runsWithin_one (fun i => by simpa [hm, walked_self hd] using (h i).stop)
+      (pairCfg_workTapePos_mem.mp (hc _)) fun i => by simpa [hm] using (h i).mem_pos
+  simpa [c, hm, walked_self hd] using ((hrun _ le_rfl).trans hlast).mono
     (Nat.succ_le_succ (Finset.sup_le fun i _ => hn i)) fun _ => subset_rfl
 
 end Turing.MultiTapeTM
