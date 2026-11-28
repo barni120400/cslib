@@ -29,8 +29,8 @@ and moves by `e`, and the machine halts.
 ## Main results
 
 * `Turing.MultiTapeTM.step_sweep`: a step of the sweep.
-* `Turing.MultiTapeTM.sweep_runsWithin`: if every pair walks at most `n` cells, the machine runs to
-  the walked tapes in at most `n + 1` steps.
+* `Turing.MultiTapeTM.exists_runPath_sweep`: if every pair walks at most `n` cells, the machine has
+  a run path to the walked tapes of at most `n + 1` steps.
 -/
 
 @[expose] public section
@@ -99,14 +99,6 @@ lemma step_sweep : (sweep go fW fH d gH e).step (pairCfg (some ()) ip W H x out)
     refine eq_pairCfg rfl (by simp [Action.apply]) ?_ ?_ ?_ ?_ (by simp [Action.apply]) <;>
     intro i <;> by_cases h : go (H i (x i)) <;> simp [Action.apply, h]
 
-/-- A sweep in which no pair goes rewrites the helper cell under each head by `gH` and moves every
-pair by `e`, in one step. -/
-theorem sweep_runsWithin_one (hstop : ∀ i, go (H i (x i)) = false) (hS : ∀ i, x i + e ∈ S i) :
-    (sweep go fW fH d gH e).RunsWithin (pairCfg (some ()) ip W H x out)
-      (pairCfg none ip W (fun i => Function.update (H i) (x i) (gH (H i (x i))))
-        (fun i => x i + e) out) 1 (Fin.append S S) :=
-  .single ⟨step_iff.mpr (by rw [step_sweep, ite_eq_left hstop]), forall_append_mem_append.mpr hS⟩
-
 variable {f : Option Symbol → Option Symbol} {T : ℤ → Option Symbol} {z : ℤ} {n : ℕ}
 
 /-- The tape `T` after walking `n` cells from `z` in direction `d`, rewriting each cell left by
@@ -155,12 +147,13 @@ structure Walks (go : Option Symbol → Bool) (fW fH : Option Symbol → Option 
   /-- the cell the heads end on is in `S` -/
   mem_pos : z' ∈ S
 
-/-- **The run of a sweep.** If pair `i` walks `m i ≤ n` cells, the sweep runs to the tapes and
-heads its pairs are left with, in at most `n + 1` steps. -/
-theorem sweep_runsWithin (hd : d ≠ 0) {m : Fin k → ℕ} {n : ℕ} (hn : ∀ i, m i ≤ n)
+/-- **The run of a sweep.** If pair `i` walks `m i ≤ n` cells, the sweep has a run path of at most
+`n + 1` steps to the tapes and heads its pairs are left with, along which the heads stay in `S`. -/
+theorem exists_runPath_sweep (hd : d ≠ 0) {m : Fin k → ℕ} {n : ℕ} (hn : ∀ i, m i ≤ n)
     (h : ∀ i, Walks go fW fH d gH e (W i) (H i) (W' i) (H' i) (x i) (y i) (m i) (S i)) :
-    (sweep go fW fH d gH e).RunsWithin (pairCfg (some ()) ip W H x out)
-      (pairCfg none ip W' H' y out) (n + 1) (Fin.append S S) := by
+    ∃ p : (sweep go fW fH d gH e).RunPath input, p.head = pairCfg (some ()) ip W H x out ∧
+      p.last = pairCfg none ip W' H' y out ∧ p.length ≤ n + 1 ∧
+      ∀ c ∈ p, ∀ l, c.workTapePos l ∈ Fin.append S S l := by
   obtain rfl : W' = _ := funext fun i => (h i).work.symm
   obtain rfl : H' = _ := funext fun i => (h i).helper.symm
   obtain rfl : y = _ := funext fun i => (h i).pos.symm
@@ -176,29 +169,39 @@ theorem sweep_runsWithin (hd : d ≠ 0) {m : Fin k → ℕ} {n : ℕ} (hn : ∀ 
     · simpa [hj, min_eq_right (not_lt.mp hj)] using (h i).stop
   have hc j : ∀ l, (c j).workTapePos l ∈ Fin.append S S l :=
     forall_append_mem_append.mpr fun i => (h i).mem _ (min_le_right _ _)
-  have hrun j (hj : j ≤ Finset.univ.sup m) :
-      (sweep go fW fH d gH e).RunsWithin (c 0) (c j) j (Fin.append S S) := by
+  have hrun j (hj : j ≤ Finset.univ.sup m) : ∃ p : (sweep go fW fH d gH e).RunPath input,
+      p.head = c 0 ∧ p.last = c j ∧ p.length = j ∧
+      ∀ c ∈ p, ∀ l, c.workTapePos l ∈ Fin.append S S l := by
     induction j with
-    | zero => exact .refl _
+    | zero => exact ⟨.singleton _ (c 0), rfl, rfl, rfl, fun _ ⟨_, hc'⟩ => hc' ▸ hc 0⟩
     | succ j ih =>
       obtain ⟨i₀, -, hi₀⟩ := Finset.lt_sup_iff.mp (Nat.lt_of_succ_le hj)
-      refine (ih (by lia)).trans (.single ⟨step_iff.mpr ?_, hc (j + 1)⟩)
-      rw [step_sweep, ite_eq_right fun h => by simpa [hgo, hi₀] using h i₀]
-      -- a pair that goes has walked one more cell, the others as many as before
-      have hmin i : min (j + 1) (m i) = if j < m i then min j (m i) + 1 else min j (m i) := by
-        split_ifs <;> lia
-      simp only [c, hgo, hmin, decide_eq_true_eq]
-      congr 1 <;> funext i <;> by_cases hj : j < m i <;>
-        simp [hj, walked_succ hd, mul_add, add_assoc]
+      obtain ⟨p, hh, hl, hlen, hp⟩ := ih (by lia)
+      have hstep : (sweep go fW fH d gH e).Step p.last (c (j + 1)) := by
+        rw [hl, step_iff, step_sweep, ite_eq_right fun h => by simpa [hgo, hi₀] using h i₀]
+        -- a pair that goes has walked one more cell, the others as many as before
+        have hmin i : min (j + 1) (m i) = if j < m i then min j (m i) + 1 else min j (m i) := by
+          split_ifs <;> lia
+        simp only [c, hgo, hmin, decide_eq_true_eq]
+        congr 1 <;> funext i <;> by_cases hjm : j < m i <;>
+          simp [hjm, walked_succ hd, mul_add, add_assoc]
+      exact ⟨p.snoc _ hstep, by simpa using hh, by simp, by simp [hlen], fun _ hc' =>
+        (RelSeries.mem_snoc.mp hc').elim (hp _) (· ▸ hc (j + 1))⟩
   -- once every pair has stopped, the last step rewrites the helper cells and moves the heads
+  obtain ⟨p, hh, hl, hlen, hp⟩ := hrun _ le_rfl
   have hm i : min (Finset.univ.sup m) (m i) = m i :=
     min_eq_right (Finset.le_sup (f := m) (Finset.mem_univ i))
-  have hlast : (sweep go fW fH d gH e).RunsWithin (c (Finset.univ.sup m)) _ 1 (Fin.append S S) :=
-    sweep_runsWithin_one (fun i => by simpa [hm, walked_self hd] using (h i).stop)
-      fun i => by simpa [hm] using (h i).mem_pos
-  have hrun := Relation.RelatesWithinSteps.mono
-    (Nat.succ_le_succ (Finset.sup_le fun i _ => hn i)) ((hrun _ le_rfl).trans hlast)
-  simpa only [c, hm, walked_self hd, Nat.zero_min, walked_zero, Nat.cast_zero, mul_zero, add_zero]
-    using hrun
+  have hstep : (sweep go fW fH d gH e).Step p.last (pairCfg none ip
+      (fun i => walked d fW (x i) (m i) (W i))
+      (fun i => Function.update (walked d fH (x i) (m i) (H i)) (x i + d * m i)
+        (gH (H i (x i + d * m i)))) (fun i => x i + d * m i + e) out) := by
+    rw [hl, step_iff]
+    simp only [c, hm]
+    rw [step_sweep, ite_eq_left fun i => by simpa [walked_self hd] using (h i).stop]
+    simp only [walked_self hd]
+  exact ⟨p.snoc _ hstep, by simpa [c] using hh, by simp,
+    by simpa [hlen] using Finset.sup_le fun i _ => hn i, fun _ hc' =>
+      (RelSeries.mem_snoc.mp hc').elim (hp _)
+        (· ▸ forall_append_mem_append.mpr fun i => (h i).mem_pos)⟩
 
 end Turing.MultiTapeTM

@@ -38,7 +38,7 @@ head.
 ## Main results
 
 * `Turing.MultiTapeTM.ComputesInTimeAndSpace.computesTidily_tidy`: a computation in time `t` and
-  space `s` is a tidy computation of `tidy` in time `2 * t + 3 * s + 7` and space `6 * s`.
+  space `s` is a tidy computation of `tidy` in time `2 * t + 3 * s + 7` and space `8 * s`.
 * `Turing.MultiTapeTM.ComputableInTimeAndSpace.computableTidilyInTimeAndSpace`: a computable
   function is computable tidily within these bounds.
 -/
@@ -190,20 +190,23 @@ lemma Tracks.step (hC : Tracks origin mark V c C) (hstep : tm.Step c c')
     · refine eq_pairCfg rfl rfl ?_ ?_ ?_ ?_ rfl <;> intro i <;>
         simp [Action.apply, Cfg.workTapeSymbols, (hinv i).update_helperTape]
 
-/-- **Tracking a run.** A run of `tm` with its heads in `V` lifts to a run of `track tm mark` of
-the same length within `V`, ending in a configuration that tracks its end. -/
-lemma runsWithin_track (p : tm.RunPath input) (hV : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ V i)
+/-- **Tracking a run.** A run path of `tm` with its heads in `V` lifts to a run path of
+`track tm mark` of the same length with its heads in `V`, ending in a configuration that tracks
+its end. -/
+lemma exists_runPath_track (p : tm.RunPath input) (hV : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ V i)
     (hC : Tracks origin mark V p.head C) :
-    ∃ C', (track tm mark).RunsWithin C C' p.length (Fin.append V V) ∧
-      Tracks origin mark V p.last C' := by
+    ∃ P : (track tm mark).RunPath input, P.head = C ∧ P.length = p.length ∧
+      Tracks origin mark V p.last P.last ∧ ∀ D ∈ P, ∀ j, D.workTapePos j ∈ Fin.append V V j := by
   induction p using RelSeries.inductionOn' with
-  | singleton c => exact ⟨C, .refl _, hC⟩
+  | singleton c =>
+    exact ⟨.singleton _ C, rfl, rfl, hC, fun _ ⟨_, hD⟩ => hD ▸ hC.workTapePos_mem (hV c ⟨0, rfl⟩)⟩
   | snoc p c h ih =>
     have hV' d (hd : d ∈ p) := hV d (RelSeries.mem_snoc.mpr (.inl hd))
-    obtain ⟨C', hrun, hC'⟩ := ih hV' (by simpa using hC)
-    obtain ⟨C'', hstep, hC''⟩ := hC'.step h (hV' _ p.last_mem)
-    exact ⟨C'', hrun.trans (.single ⟨hstep,
-      hC''.workTapePos_mem (hV c (RelSeries.mem_snoc.mpr (.inr rfl)))⟩), by simpa using hC''⟩
+    obtain ⟨P, hPh, hPlen, hPl, hP⟩ := ih hV' (by simpa using hC)
+    obtain ⟨C', hstep, hC'⟩ := hPl.step h (hV' _ p.last_mem)
+    exact ⟨P.snoc C' hstep, by simpa using hPh, by simp [hPlen], by simpa using hC', fun _ hD =>
+      (RelSeries.mem_snoc.mp hD).elim (hP _)
+        (· ▸ hC'.workTapePos_mem (hV c (RelSeries.mem_snoc.mpr (.inr rfl))))⟩
 
 /-- Blank word tapes, as pairs of tapes. -/
 lemma wordsCfg_eq_pairCfg (q : Option State) (out : List Symbol) :
@@ -211,41 +214,61 @@ lemma wordsCfg_eq_pairCfg (q : Option State) (out : List Symbol) :
       pairCfg q 1 (fun _ _ => none) (fun _ _ => none) (fun _ => 0) out :=
   eq_pairCfg rfl rfl (by simp [wordsCfg]) (by simp [wordsCfg]) (by simp) (by simp) rfl
 
+/-- `exists_runPath_seq` for run paths between given configurations whose heads stay in `S`. -/
+lemma exists_runPath_seq_mem {k : ℕ} {State₀ State₁ : Type*} {tm₀ : MultiTapeTM k Symbol State₀}
+    {tm₁ : MultiTapeTM k Symbol State₁} {c c' : Cfg k Symbol State₀ input}
+    {c'' : Cfg k Symbol State₁ input} {t₀ t₁ : ℕ} {S : Fin k → Finset ℤ}
+    (h₀ : ∃ p : tm₀.RunPath input, p.head = c ∧ p.last = c' ∧ p.length ≤ t₀ ∧
+      ∀ d ∈ p, ∀ i, d.workTapePos i ∈ S i) (hc' : c'.Halted)
+    (h₁ : ∃ p : tm₁.RunPath input, p.head = c'.withState (some tm₁.q₀) ∧ p.last = c'' ∧
+      p.length ≤ t₁ ∧ ∀ d ∈ p, ∀ i, d.workTapePos i ∈ S i) :
+    ∃ p : (tm₀.seq tm₁).RunPath input, p.head = c.mapState (handOver tm₁.q₀) ∧
+      p.last = c''.mapState (Option.map .inr) ∧ p.length ≤ t₀ + t₁ ∧
+      ∀ d ∈ p, ∀ i, d.workTapePos i ∈ S i := by
+  obtain ⟨p₀, rfl, rfl, ht₀, hS₀⟩ := h₀
+  obtain ⟨p₁, hh₁, rfl, ht₁, hS₁⟩ := h₁
+  obtain ⟨p, hh, hl, ht, -, hv⟩ := exists_runPath_seq hc' hh₁
+  refine ⟨p, hh, hl, ht.trans (add_le_add ht₀ ht₁), fun d hd i => ?_⟩
+  rcases Finset.mem_union.mp (hv i (p.mem_visitedByTapeHead.mpr ⟨d, hd, rfl⟩)) with h | h <;>
+    obtain ⟨d', hd', h⟩ := (MultiTapeNTM.RunPath.mem_visitedByTapeHead _).mp h <;> rw [← h]
+  exacts [hS₀ d' hd' i, hS₁ d' hd' i]
+
 variable {ip : Fin (input.length + 2)} {W H H' : Fin k → ℤ → Option Symbol} {x : Fin k → ℤ}
   {out : List Symbol}
 
 /-- A sweep in which no pair walks rewrites the helper cell under each head by `g`, in one step. -/
-lemma mark_runsWithin (g : Option Symbol → Option Symbol)
+lemma exists_runPath_mark (g : Option Symbol → Option Symbol)
     (hH : ∀ i, Function.update (H i) (x i) (g (H i (x i))) = H' i) (hS : ∀ i, x i ∈ S i) :
-    (sweep (fun _ => false) id id 1 g 0).RunsWithin (pairCfg (some ()) ip W H x out)
-      (pairCfg none ip W H' x out) 1 (Fin.append S S) := by
-  obtain rfl : H' = _ := funext fun i => (hH i).symm
-  simpa only [SignType.coe_zero, add_zero] using
-    sweep_runsWithin_one (e := 0) (fun _ => rfl) (by simpa using hS)
+    ∃ p : (sweep (fun _ => false) id id 1 g 0).RunPath input,
+      p.head = pairCfg (some ()) ip W H x out ∧ p.last = pairCfg none ip W H' x out ∧
+      p.length ≤ 1 ∧ ∀ c ∈ p, ∀ l, c.workTapePos l ∈ Fin.append S S l :=
+  exists_runPath_sweep one_ne_zero (m := 0) (n := 0) (fun _ => le_rfl) fun i =>
+    ⟨by simp, rfl, walked_zero, by simpa using hH i, by simp, by simpa using hS i, hS i⟩
 
 end Tidy
 
 open Tidy in
 /-- **Every computation can be made tidy.** If `tm` computes `output` from `input` in time `t` and
 space `s`, then `tidy tm origin mark` computes it tidily in time `2 * t + 3 * s + 7` and space
-`6 * s`. The marked interval of each tape lies within the cells `tm` visits, so the three walks
+`8 * s`. The marked interval of each tape lies within the cells `tm` visits, so the three walks
 take at most `s + 1` steps each, and each pair of tapes visits at most two cells more than the
-tape of `tm`; the input head is rewound in at most `t + 2` steps. -/
+tape of `tm`; the input head is rewound in at most `t + 2` steps, on one more cell per tape. -/
 public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
     {tm : MultiTapeTM k Symbol State} {origin mark : Symbol} (hom : origin ≠ mark)
     {output : List Symbol} {t s : ℕ} (h : tm.ComputesInTimeAndSpace input output t s) :
     (tidy tm origin mark).ComputesTidilyInTimeAndSpace input output (2 * t + 3 * s + 7)
-      (6 * s) := by
+      (8 * s) := by
   obtain ⟨p, hp0, hp, rfl, ht, hs⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h
   have hV c (hc : c ∈ p) i : c.workTapePos i ∈ p.visitedByTapeHead i :=
     p.mem_visitedByTapeHead.2 ⟨c, hc, rfl⟩
   -- the run of `tm`, tracked: the helpers mark intervals `[l i, r i]` of visited cells
-  obtain ⟨_, h₁, l, r, rfl, hinv⟩ := runsWithin_track (origin := origin) (mark := mark) p hV
+  obtain ⟨P, hPh, hPlen, ⟨l, r, hPl, hinv⟩, hP⟩ := exists_runPath_track (origin := origin)
+    (mark := mark) p hV
     (C := pairCfg (some tm.q₀) 1 (fun _ _ => none) (fun _ => helperTape origin mark 0 0)
       (fun _ => 0) [])
     ⟨0, 0, by rw [hp0]; rfl, fun i => ⟨le_rfl, le_rfl, by simp [hp0], by simp [hp0],
       by simpa [hp0] using hV _ p.head_mem i, by simp [hp0]⟩⟩
-  rw [show p.last.state = none from hp] at h₁
+  rw [show p.last.state = none from hp] at hPl
   set x := p.last.workTapePos
   -- marking the cells under the heads extends the intervals to `[L i, R i]`, still visited
   set L : Fin k → ℤ := fun i => min (l i) (x i)
@@ -264,47 +287,51 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
   have hS0 i : (0 : ℤ) ∈ S i := hS i (Finset.mem_Icc.mpr (by have := h0 i; lia))
   have hVS i : p.visitedByTapeHead i ⊆ S i :=
     (Finset.subset_insert _ _).trans (Finset.subset_insert _ _)
-  have h₁ : (track tm mark).RunsWithin _ _ p.length (Fin.append S S) :=
-    h₁.map id fun _ _ h => ⟨h.1, fun j => (show Fin.append _ _ j ⊆ Fin.append S S j by
-      cases j using Fin.addCases <;> simpa using hVS _) (h.2 j)⟩
-  obtain ⟨Q, hQh, hQl, hQt, hQS⟩ := MultiTapeNTM.RunsWithin.exists_runPath
-    (((((((mark_runsWithin (input := input) (ip := 1) (W := fun _ _ => none) (out := [])
-      (fun _ => some origin) (fun _ => helperTape_zero) hS0).seq rfl h₁).seq rfl
-    (mark_runsWithin (fun h => some (h.getD mark)) (fun i => (hinv i).update_helperTape)
-      fun i => hVS i (hV _ p.last_mem i))).seq rfl
-    (sweep_runsWithin (by decide) (m := fun i => (R i - x i + 1).toNat) (n := s)
-      (fun i => by have := hn i; have := (hLR i).le_pos; lia)
-      fun i => walks_right ⟨min_le_right _ _, le_max_right _ _⟩ (hS i))).seq rfl
-    (sweep_runsWithin (by decide) (m := fun i => (R i - L i + 1).toNat) (n := s)
-      (fun i => by have := hn i; lia)
-      fun i => walks_erase hom (h0 i) (hLR i).blank (hS i))).seq rfl
-    (sweep_runsWithin (by decide) (m := fun i => (1 - L i).toNat) (n := s)
-      (fun i => by have := hn i; have := h0 i; lia) fun i => walks_home (h0 i) (hS i))).seq rfl
-    (runsWithin_rewindInput (pairCfg none p.last.inputPos (fun _ _ => none) (fun _ _ => none)
-      (fun _ => 0) p.last.output) (forall_append_mem_append.mpr hS0)))
-    (forall_append_mem_append.mpr hS0)
-  -- the input head moved at most `t` cells
+  -- the phases before rewinding the input, joined
+  have hq := exists_runPath_mark (input := input) (ip := 1) (W := fun _ _ => none) (out := [])
+    (fun _ => some origin) (fun _ => helperTape_zero) hS0
+  have hq := exists_runPath_seq_mem (tm₁ := track tm mark) hq rfl ⟨P, hPh, hPl, hPlen.le,
+    fun D hD j => (show Fin.append _ _ j ⊆ Fin.append S S j by
+      cases j using Fin.addCases <;> simpa using hVS _) (hP D hD j)⟩
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_mark (fun h => some (h.getD mark))
+    (fun i => (hinv i).update_helperTape) fun i => hVS i (hV _ p.last_mem i))
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_sweep (by decide)
+    (m := fun i => (R i - x i + 1).toNat) (n := s)
+    (fun i => by have := hn i; have := (hLR i).le_pos; lia)
+    fun i => walks_right ⟨min_le_right _ _, le_max_right _ _⟩ (hS i))
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_sweep (by decide)
+    (m := fun i => (R i - L i + 1).toNat) (n := s) (fun i => by have := hn i; lia)
+    fun i => walks_erase hom (h0 i) (hLR i).blank (hS i))
+  obtain ⟨q, hqh, hql, hqt, hqS⟩ := exists_runPath_seq_mem hq rfl (exists_runPath_sweep
+    (by decide) (m := fun i => (1 - L i).toNat) (n := s)
+    (fun i => by have := hn i; have := h0 i; lia) fun i => walks_home (h0 i) (hS i))
+  -- rewinding the input: its head moved at most `t` cells
+  obtain ⟨pr, hrh, hrl, hrt, hrs⟩ := exists_runPath_rewindInput q.last
+  obtain ⟨Q, hQh, hQl, hQt, hQs, -⟩ := exists_runPath_seq (p₀ := q) (p₁ := pr)
+    (by rw [hql]; rfl) hrh
+  rw [hql] at hrl hrt
   have hip := inputPos_last_runPath_le p
   simp only [hp0, MultiTapeNTM.initCfg, Cfg.init, Fin.val_one] at hip
-  simp only [pairCfg_inputPos] at hQt
-  refine computesTidily_iff.mpr ⟨Q, by rw [wordsCfg_eq_pairCfg]; exact hQh,
-    by rw [wordsCfg_eq_pairCfg]; exact hQl, by change Q.length ≤ _; lia, ?_⟩
-  calc Q.space ≤ ∑ j, (Fin.append S S j).card := Q.space_le_sum_card hQS
-    _ = 2 * ∑ i, (S i).card := by rw [Fin.sum_univ_add]; simp [two_mul]
-    _ ≤ 2 * ∑ i, (p.spaceUsedByTape i + 2) := by
+  simp only [Cfg.mapState_inputPos, pairCfg_inputPos] at hrt
+  refine computesTidily_iff.mpr ⟨Q, by rw [wordsCfg_eq_pairCfg, hQh, hqh]; rfl,
+    by rw [wordsCfg_eq_pairCfg, hQl, hrl]; rfl, by change Q.length ≤ _; lia, ?_⟩
+  calc Q.space ≤ q.space + pr.space := hQs
+    _ ≤ ∑ j, (Fin.append S S j).card + (k + k) := add_le_add (q.space_le_sum_card hqS) hrs
+    _ = 2 * ∑ i, (S i).card + 2 * k := by rw [Fin.sum_univ_add]; simp [two_mul]
+    _ ≤ 2 * ∑ i, (p.spaceUsedByTape i + 2) + 2 * k := by
       gcongr with i
       exact (Finset.card_insert_le _ _).trans (Nat.succ_le_succ (Finset.card_insert_le _ _))
-    _ = 2 * (p.space + 2 * k) := by
+    _ = 2 * (p.space + 2 * k) + 2 * k := by
       simp [Finset.sum_add_distrib, MultiTapeNTM.RunPath.space, mul_comm]
-    _ ≤ 6 * s := by have := h.2.2.numTapes_le; lia
+    _ ≤ 8 * s := by have := h.2.2.numTapes_le; lia
 
 /-- **Every computable function is computable tidily**, in time `2 * t + 3 * s + 7` and space
-`6 * s`. -/
+`8 * s`. -/
 public theorem ComputableInTimeAndSpace.computableTidilyInTimeAndSpace {α β : Type*} {f : α → β}
     {encIn : α ↪ List Bool} {encOut : β ↪ List Bool} {t s : α → ℕ}
     (h : ComputableInTimeAndSpace f encIn encOut t s) :
     ComputableTidilyInTimeAndSpace f encIn encOut (fun a => 2 * t a + 3 * s a + 7)
-      (fun a => 6 * s a) :=
+      (fun a => 8 * s a) :=
   let ⟨k, _, _, tm, htm⟩ := h
   ⟨k + k, _, inferInstance, tidy tm false true,
     fun a => (htm a).computesTidily_tidy Bool.false_ne_true⟩
