@@ -313,8 +313,10 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
   have hip := inputPos_last_runPath_le p
   simp only [hp0, MultiTapeNTM.initCfg, Cfg.init, Fin.val_one] at hip
   simp only [Cfg.mapState_inputPos, pairCfg_inputPos] at hrt
-  refine computesTidily_iff.mpr ⟨Q, by rw [wordsCfg_eq_pairCfg, hQh, hqh]; rfl,
-    by rw [wordsCfg_eq_pairCfg, hQl, hrl]; rfl, by change Q.length ≤ _; lia, ?_⟩
+  refine computesTidily_iff.mpr ⟨Q,
+    by rw [wordsCfg_eq_pairCfg]; exact hQh.trans (by rw [hqh]; rfl),
+    by rw [wordsCfg_eq_pairCfg]; exact hQl.trans (by rw [hrl]; rfl),
+    by change Q.length ≤ _; lia, ?_⟩
   calc Q.space ≤ q.space + pr.space := hQs
     _ ≤ ∑ j, (Fin.append S S j).card + (k + k) := add_le_add (q.space_le_sum_card hqS) hrs
     _ = 2 * ∑ i, (S i).card + 2 * k := by rw [Fin.sum_univ_add]; simp [two_mul]
