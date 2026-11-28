@@ -302,24 +302,28 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
     fun D hD j => (show Fin.append _ _ j ⊆ Fin.append S S j by
       cases j using Fin.addCases <;> simpa using hVS _) (hP D hD j)⟩
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_rewriteHelpers
-    (fun h => some (h.getD mark)) (fun i => (hinv i).update_helperTape)
-    fun i => hVS i (hV _ p.last_mem i))
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs (by decide)
+    (ip := p.last.inputPos) (out := p.last.output) (fun h => some (h.getD mark))
+    (fun i => (hinv i).update_helperTape) fun i => hVS i (hV _ p.last_mem i))
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs
+    (ip := p.last.inputPos) (out := p.last.output) (by decide)
     (m := fun i => (x i - L i + 1).toNat) (n := s)
     (fun i => by have := hn i; have := (hLR i).pos_le; lia)
     fun i => walks_left ⟨min_le_right _ _, le_max_right _ _⟩ (hS i))
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_rewriteHelpers (fun _ => some mark)
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_rewriteHelpers
+    (ip := p.last.inputPos) (out := p.last.output) (fun _ => some mark)
     (fun i => update_helperTape_pred (h0 i))
     fun i => hS i (Finset.mem_Icc.mpr ⟨le_rfl, by have := h0 i; lia⟩))
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs (by decide)
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs
+    (ip := p.last.inputPos) (out := p.last.output) (by decide)
     (m := fun i => (R i - L i + 2).toNat) (n := s + 1) (fun i => by have := hn i; lia)
     fun i => walks_erase hom (h0 i) (hLR i).blank (hS i))
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs (by decide)
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs
+    (ip := p.last.inputPos) (out := p.last.output) (by decide)
     (m := fun i => (R i + 1).toNat) (n := s)
     (fun i => by have := hn i; have := h0 i; lia) fun i => walks_home (h0 i) (hS i))
   obtain ⟨q, hqh, hql, hqt, hqS⟩ := exists_runPath_seq_mem hq rfl
-    (exists_runPath_rewriteHelpers (fun _ => none)
-      (fun _ => update_helperTape_zero (origin := origin) (mark := mark)) hS0)
+    (exists_runPath_rewriteHelpers (ip := p.last.inputPos) (out := p.last.output)
+      (fun _ => none) (fun _ => update_helperTape_zero (origin := origin) (mark := mark)) hS0)
   -- rewinding the input: its head moved at most `t` cells
   obtain ⟨pr, hrh, hrl, hrt, hrs⟩ := exists_runPath_rewindInput q.last
   obtain ⟨Q, hQh, hQl, hQt, hQs, -⟩ := exists_runPath_seq (p₀ := q) (p₁ := pr)
