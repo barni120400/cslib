@@ -214,8 +214,10 @@ theorem exists_runPath_walkPairs (hd : d ≠ 0) {m : Fin k → ℕ} {n : ℕ} (h
   have hm i : min (Finset.univ.sup m) (m i) = m i :=
     min_eq_right (Finset.le_sup (f := m) (Finset.mem_univ i))
   have hstep : (walkPairs go fW fH d).Step p.last (c none (Finset.univ.sup m)) := by
+    have hstop i : go (walked d fH (x i) (m i) (H i) (x i + d * m i)) = false := by
+      simpa [walked_self hd] using (h i).stop
     rw [hl, step_iff, step_walkPairs]
-    simp [c, hgo, hm]
+    simp [c, hm, hstop]
   exact ⟨p.snoc _ hstep, by simpa [c] using hh, by simp [c, hm], by simpa [hlen] using hn,
     fun _ hc' => (RelSeries.mem_snoc.mp hc').elim (hp _) (· ▸ hc _ _)⟩
 
