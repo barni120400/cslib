@@ -142,7 +142,7 @@ lemma step_walkOver [DecidableEq Symbol] :
   simp only [walkOver, tr_ofTr, Cfg.workTapeSymbols, pairCfg_workTapes, pairCfg_workTapePos,
     Fin.append_right, Fin.append_left]
   refine eq_pairCfg rfl (by simp [Action.apply]) ?_ ?_ ?_ ?_ (by simp [Action.apply]) <;>
-    intro i <;> by_cases h : (H i (x i)).isSome == marked <;> simp [Action.apply, h]
+    intro i <;> by_cases h : (H i (x i)).isSome = marked <;> simp [Action.apply, h]
 
 variable {f : Option Symbol → Option Symbol} {T : ℤ → Option Symbol} {z : ℤ} {n : ℕ}
 
