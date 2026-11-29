@@ -25,13 +25,13 @@ an interval around the origin, and the work tape is blank outside of it. The wor
 tell where its contents end, since `tm` may leave blanks inside them, and a single mark cannot tell
 where the origin is, hence the two symbols.
 
-Cleaning alternates the two machines on pairs, `Turing.MultiTapeTM.rewriteHelpers` and
-`Turing.MultiTapeTM.walkPairs`:
+Cleaning alternates the two machines on pairs, `Turing.MultiTapeTM.once` and
+`Turing.MultiTapeTM.walkOver`:
 
 1. mark the cell under each head, which may stand just outside the interval;
-2. walk left over the marks, to the cell left of them, and mark that cell too;
-3. walk right over the marks, erasing the work tape and every mark but the origin;
-4. walk left over the blanks to the origin, and erase it.
+2. pass the marks rightwards, to the cell right of them, and step back;
+3. pass the marks leftwards, erasing the work tape and every mark but the origin;
+4. pass the blanks rightwards to the origin, and erase it.
 
 Last, `Turing.MultiTapeTM.rewindInput` returns the input head.
 
@@ -43,7 +43,7 @@ Last, `Turing.MultiTapeTM.rewindInput` returns the input head.
 ## Main results
 
 * `Turing.MultiTapeTM.ComputesInTimeAndSpace.computesTidily_tidy`: a computation in time `t` and
-  space `s` is a tidy computation of `tidy` in time `2 * t + 3 * s + 10` and space `8 * s`.
+  space `s` is a tidy computation of `tidy` in time `2 * t + 3 * s + 9` and space `8 * s`.
 * `Turing.MultiTapeTM.ComputableInTimeAndSpace.computableTidilyInTimeAndSpace`: a computable
   function is computable tidily within these bounds.
 -/
@@ -63,18 +63,18 @@ with the work heads. -/
         (some (some ((heads.workTapeSymbols (Fin.natAdd k i)).getD mark)), (a.workTapes i).2) } }
 
 /-- **Tidying a machine.** Write `origin` on every helper, run `tm` marking the visited cells
-(`track`), mark the cells under the heads, walk left to the cells before the marks and mark them,
-walk right erasing the work tapes and every mark but the origin, walk left to the origin and erase
-it, and rewind the input head. -/
+(`track`), mark the cells under the heads, pass the marks rightwards and step back, pass them
+leftwards erasing the work tapes and every mark but the origin, pass the blanks rightwards to the
+origin and erase it, and rewind the input head. -/
 @[expose] public noncomputable def tidy [DecidableEq Symbol] (tm : MultiTapeTM k Symbol State)
     (origin mark : Symbol) :=
-  ((((((((rewriteHelpers (fun _ => some origin)).seq (track tm mark)).seq
-    (rewriteHelpers fun h => some (h.getD mark))).seq
-    (walkPairs Option.isSome id id (-1))).seq
-    (rewriteHelpers fun _ => some mark)).seq
-    (walkPairs Option.isSome (fun _ => none) (fun h => if h = some origin then h else none) 1)).seq
-    (walkPairs Option.isNone id id (-1))).seq
-    (rewriteHelpers fun _ => none)).seq
+  ((((((((once (fun _ => some origin) 0).seq (track tm mark)).seq
+    (once (fun h => some (h.getD mark)) 0)).seq
+    (walkOver 1 true)).seq
+    (once id (-1))).seq
+    (walkOver (-1) true (some origin))).seq
+    (walkOver 1 false)).seq
+    (once (fun _ => none) 0)).seq
     ((rewindInput Symbol).extendTapes (noTapes (k + k)))
 
 namespace Tidy
@@ -97,13 +97,6 @@ lemma helperTape_zero :
 /-- Erasing the origin of a helper tape that marks nothing else leaves it blank. -/
 lemma update_helperTape_zero :
     Function.update (helperTape origin mark 0 0) 0 none = fun _ => none := by
-  funext z
-  grind
-
-/-- Marking the cell left of the marks extends them to it. -/
-lemma update_helperTape_pred (h0 : l ≤ 0 ∧ 0 ≤ r) :
-    Function.update (helperTape origin mark l r) (l - 1) (some mark) =
-      helperTape origin mark (l - 1) r := by
   funext z
   grind
 
@@ -147,25 +140,25 @@ lemma Marked.step (h : Marked V T x l r) (hx : x ∈ V) (hT : ∀ z, z ≠ x →
     · have := hT₀ z (hT z hzx ▸ hz)
       lia
 
-/-- Walking left from a head within the marks to the cell left of them. -/
-lemma walks_left (hx : l ≤ x ∧ x ≤ r) (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
-    Walks Option.isSome id id (-1) W (helperTape origin mark l r) W
-      (helperTape origin mark l r) x (l - 1) (x - l + 1).toNat S := by
+/-- Passing the marks rightwards from a head within them, to the cell right of them. -/
+lemma walks_right (hx : l ≤ x ∧ x ≤ r) (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
+    Walks Option.isSome id id 1 W (helperTape origin mark l r) W
+      (helperTape origin mark l r) x (r + 1) (r - x + 1).toNat S := by
   constructor <;> grind
 
-/-- Walking right over the marks from their left end to the cell right of them, erasing the work
+/-- Passing the marks leftwards from their right end to the cell left of them, erasing the work
 tape and every mark but the origin. -/
 lemma walks_erase [DecidableEq Symbol] (hom : origin ≠ mark) (h0 : l ≤ 0 ∧ 0 ≤ r)
     (hW : ∀ z, W z ≠ none → l ≤ z ∧ z ≤ r) (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
-    Walks Option.isSome (fun _ => none) (fun h => if h = some origin then h else none) 1 W
-      (helperTape origin mark (l - 1) r) (fun _ => none) (helperTape origin mark 0 0) (l - 1)
-      (r + 1) (r - l + 2).toNat S := by
+    Walks Option.isSome (fun _ => none) (fun h => if h = some origin then h else none) (-1) W
+      (helperTape origin mark l r) (fun _ => none) (helperTape origin mark 0 0) r (l - 1)
+      (r - l + 1).toNat S := by
   constructor <;> grind
 
-/-- Walking left from right of the marks to the origin. -/
+/-- Passing the blanks rightwards from left of the marks to the origin. -/
 lemma walks_home (h0 : l ≤ 0 ∧ 0 ≤ r) (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
-    Walks Option.isNone id id (-1) (fun _ => none) (helperTape origin mark 0 0)
-      (fun _ => none) (helperTape origin mark 0 0) (r + 1) 0 (r + 1).toNat S := by
+    Walks Option.isNone id id 1 (fun _ => none) (helperTape origin mark 0 0)
+      (fun _ => none) (helperTape origin mark 0 0) (l - 1) 0 (1 - l).toNat S := by
   constructor <;> grind
 
 variable (origin mark) in
@@ -257,14 +250,14 @@ end Tidy
 
 open Tidy in
 /-- **Every computation can be made tidy.** If `tm` computes `output` from `input` in time `t` and
-space `s`, then `tidy tm origin mark` computes it tidily in time `2 * t + 3 * s + 10` and space
+space `s`, then `tidy tm origin mark` computes it tidily in time `2 * t + 3 * s + 9` and space
 `8 * s`. The marked interval of each tape lies within the cells `tm` visits, so the three walks
-take about `s` steps each, and each pair of tapes visits at most two cells more than the tape of
-`tm`; the input head is rewound in at most `t + 2` steps, on one more cell per tape. -/
+take at most `s + 1` steps each, and each pair of tapes visits at most two cells more than the
+tape of `tm`; the input head is rewound in at most `t + 2` steps, on one more cell per tape. -/
 public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
     {tm : MultiTapeTM k Symbol State} {origin mark : Symbol} (hom : origin ≠ mark)
     {output : List Symbol} {t s : ℕ} (h : tm.ComputesInTimeAndSpace input output t s) :
-    (tidy tm origin mark).ComputesTidilyInTimeAndSpace input output (2 * t + 3 * s + 10)
+    (tidy tm origin mark).ComputesTidilyInTimeAndSpace input output (2 * t + 3 * s + 9)
       (8 * s) := by
   obtain ⟨p, hp0, hp, rfl, ht, hs⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h
   have hV c (hc : c ∈ p) i : c.workTapePos i ∈ p.visitedByTapeHead i :=
@@ -295,36 +288,41 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
   have hS0 i : (0 : ℤ) ∈ S i := hS i (Finset.mem_Icc.mpr (by have := h0 i; lia))
   have hVS i : p.visitedByTapeHead i ⊆ S i :=
     (Finset.subset_insert _ _).trans (Finset.subset_insert _ _)
+  have hmem i z (hz : L i - 1 ≤ z ∧ z ≤ R i + 1) : z ∈ S i := hS i (Finset.mem_Icc.mpr hz)
+  have hLx i : L i ≤ x i := min_le_right _ _
+  have hxR i : x i ≤ R i := le_max_right _ _
   -- the phases before rewinding the input, joined
-  have hq := exists_runPath_rewriteHelpers (input := input) (ip := 1) (W := fun _ _ => none)
-    (out := []) (fun _ => some origin) (fun _ => helperTape_zero (mark := mark)) hS0
+  have hq := exists_runPath_once (input := input) (ip := 1) (W := fun _ _ => none) (out := [])
+    (y := fun _ => 0) (fun _ => some origin) 0 (fun _ => helperTape_zero (mark := mark))
+    (fun _ => by simp) hS0 hS0
   have hq := exists_runPath_seq_mem (tm₁ := track tm mark) hq rfl ⟨P, hPh, hPl, hPlen.le,
     fun D hD j => (show Fin.append _ _ j ⊆ Fin.append S S j by
       cases j using Fin.addCases <;> simpa using hVS _) (hP D hD j)⟩
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_rewriteHelpers
-    (ip := p.last.inputPos) (out := p.last.output) (fun h => some (h.getD mark))
-    (fun i => (hinv i).update_helperTape) fun i => hVS i (hV _ p.last_mem i))
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_once
+    (ip := p.last.inputPos) (out := p.last.output) (y := x) (fun h => some (h.getD mark)) 0
+    (fun i => (hinv i).update_helperTape) (fun _ => by simp)
+    (fun i => hVS i (hV _ p.last_mem i)) fun i => hVS i (hV _ p.last_mem i))
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs
     (ip := p.last.inputPos) (out := p.last.output) (by decide)
-    (m := fun i => (x i - L i + 1).toNat) (n := s)
-    (fun i => by have := hn i; have := (hLR i).pos_le; lia)
-    fun i => walks_left ⟨min_le_right _ _, le_max_right _ _⟩ (hS i))
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_rewriteHelpers
-    (ip := p.last.inputPos) (out := p.last.output) (fun _ => some mark)
-    (fun i => update_helperTape_pred (h0 i))
-    fun i => hS i (Finset.mem_Icc.mpr ⟨le_rfl, by have := h0 i; lia⟩))
+    (m := fun i => (R i - x i + 1).toNat) (n := s)
+    (fun i => by have := hn i; have := hLx i; lia) fun i => walks_right ⟨hLx i, hxR i⟩ (hS i))
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_once
+    (ip := p.last.inputPos) (out := p.last.output) (y := R) id (-1)
+    (fun _ => Function.update_eq_self _ _) (fun _ => by simp)
+    (fun i => hmem i _ (by have := h0 i; lia)) fun i => hmem i _ (by have := h0 i; lia))
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs
     (ip := p.last.inputPos) (out := p.last.output) (by decide)
-    (m := fun i => (R i - L i + 2).toNat) (n := s + 1) (fun i => by have := hn i; lia)
+    (m := fun i => (R i - L i + 1).toNat) (n := s) (fun i => by have := hn i; lia)
     fun i => walks_erase hom (h0 i) (hLR i).blank (hS i))
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs
     (ip := p.last.inputPos) (out := p.last.output) (by decide)
-    (m := fun i => (R i + 1).toNat) (n := s)
+    (m := fun i => (1 - L i).toNat) (n := s)
     (fun i => by have := hn i; have := h0 i; lia) fun i => walks_home (h0 i) (hS i))
   obtain ⟨q, hqh, hql, hqt, hqS⟩ := exists_runPath_seq_mem hq rfl
-    (exists_runPath_rewriteHelpers (ip := p.last.inputPos) (out := p.last.output)
-      (W := fun _ _ => none) (fun _ => none)
-      (fun _ => update_helperTape_zero (origin := origin) (mark := mark)) hS0)
+    (exists_runPath_once (ip := p.last.inputPos) (out := p.last.output)
+      (W := fun _ _ => none) (y := fun _ => 0) (fun _ => none) 0
+      (fun _ => update_helperTape_zero (origin := origin) (mark := mark)) (fun _ => by simp)
+      hS0 hS0)
   -- rewinding the input: its head moved at most `t` cells
   obtain ⟨pr, hrh, hrl, hrt, hrs⟩ := exists_runPath_rewindInput q.last
   obtain ⟨Q, hQh, hQl, hQt, hQs, -⟩ := exists_runPath_seq (p₀ := q) (p₁ := pr)
@@ -347,12 +345,12 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
       simp [Finset.sum_add_distrib, MultiTapeNTM.RunPath.space, mul_comm]
     _ ≤ 8 * s := by have := h.2.2.numTapes_le; lia
 
-/-- **Every computable function is computable tidily**, in time `2 * t + 3 * s + 10` and space
+/-- **Every computable function is computable tidily**, in time `2 * t + 3 * s + 9` and space
 `8 * s`. -/
 public theorem ComputableInTimeAndSpace.computableTidilyInTimeAndSpace {α β : Type*} {f : α → β}
     {encIn : α ↪ List Bool} {encOut : β ↪ List Bool} {t s : α → ℕ}
     (h : ComputableInTimeAndSpace f encIn encOut t s) :
-    ComputableTidilyInTimeAndSpace f encIn encOut (fun a => 2 * t a + 3 * s a + 10)
+    ComputableTidilyInTimeAndSpace f encIn encOut (fun a => 2 * t a + 3 * s a + 9)
       (fun a => 8 * s a) :=
   let ⟨k, _, _, tm, htm⟩ := h
   ⟨k + k, _, inferInstance, tidy tm false true,

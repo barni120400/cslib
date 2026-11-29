@@ -13,26 +13,28 @@ public import Cslib.Foundations.Data.Fin.Tuple
 # Pairs of work tapes
 
 A machine with `k + k` work tapes groups them into `k` pairs: the work tape `Fin.castAdd k i` and
-its helper tape `Fin.natAdd k i`, whose heads move together. Two machines act on all pairs at once.
+its helper tape `Fin.natAdd k i`, whose heads move together. A helper cell is *marked* if it holds
+a symbol and *blank* otherwise. Two machines act on all pairs at once.
 
-* `rewriteHelpers g` rewrites the helper cell under each head by `g` and halts, in one step.
-* `walkPairs go fW fH d` walks every pair in direction `d` while the helper symbol under it
-  satisfies `go`, rewriting the work cell by `fW` and the helper cell by `fH` on the way. A pair
-  whose helper fails `go` waits, so the pairs may stop at different times, and the machine halts
-  once all of them have stopped.
+* `once g d` takes a single step: it rewrites the helper cell under each head by `g`, moves every
+  pair by `d` and halts.
+* `walkOver d marked` moves every pair in direction `d` as long as the helper cell under its head
+  is marked, or as long as it is blank, and halts once every pair has reached a cell of the other
+  kind. It may erase the cells it passes. It is `walkPairs`, the walk for any condition on the
+  helper symbol and any rewriting of the cells passed, with these choices.
 
 ## Main definitions
 
 * `Turing.MultiTapeTM.pairCfg`: a configuration of `k` pairs of tapes.
-* `Turing.MultiTapeTM.rewriteHelpers`: the machine rewriting the helper cells under the heads.
-* `Turing.MultiTapeTM.walkPairs`: the walking machine.
+* `Turing.MultiTapeTM.once`: the machine of a single step.
+* `Turing.MultiTapeTM.walkPairs`, `Turing.MultiTapeTM.walkOver`: the walking machine.
 * `Turing.MultiTapeTM.walked`: a tape after a walk that rewrites the cells it leaves.
 * `Turing.MultiTapeTM.Walks`: what the walking machine does to one pair.
 
 ## Main results
 
-* `Turing.MultiTapeTM.exists_runPath_rewriteHelpers`: the run of `rewriteHelpers`, of one step.
-* `Turing.MultiTapeTM.exists_runPath_walkPairs`: if every pair walks at most `n` cells, `walkPairs`
+* `Turing.MultiTapeTM.exists_runPath_once`: the run of `once`, of one step.
+* `Turing.MultiTapeTM.exists_runPath_walkPairs`: if every pair walks at most `n` cells, the walk
   has a run path to the walked tapes of at most `n + 1` steps.
 -/
 
@@ -69,10 +71,11 @@ lemma forall_append_mem_append :
   ⟨fun h i => by simpa using h (Fin.castAdd k i),
     fun h => Fin.addCases (by simpa using h) (by simpa using h)⟩
 
-/-- The machine that rewrites the helper cell under each head by `g` and halts. -/
-def rewriteHelpers (g : Option Symbol → Option Symbol) : MultiTapeTM (k + k) Symbol Unit :=
+/-- The machine of a single step: it rewrites the helper cell under each head by `g`, moves every
+pair by `d` and halts. -/
+def once (g : Option Symbol → Option Symbol) (d : SignType) : MultiTapeTM (k + k) Symbol Unit :=
   ofTr () fun _ _ w =>
-    ⟨0, Fin.append (fun _ => (none, 0)) fun i => (some (g (w (Fin.natAdd k i))), 0), none, none⟩
+    ⟨0, Fin.append (fun _ => (none, d)) fun i => (some (g (w (Fin.natAdd k i))), d), none, none⟩
 
 /-- The walking machine. Every pair that reads a helper symbol `h` with `go h` writes `fW` of its
 work symbol and `fH h`, and moves by `d`; the other pairs wait. Once no pair goes, the machine
@@ -85,29 +88,43 @@ def walkPairs (go : Option Symbol → Bool) (fW fH : Option Symbol → Option Sy
       fun i => if go (h i) then (some (fH (h i)), d) else (none, 0), none,
       if ∀ i, go (h i) = false then none else some ()⟩
 
-variable {go : Option Symbol → Bool} {g fW fH : Option Symbol → Option Symbol} {d : SignType}
+/-- The walk over the cells of one kind. Every pair moves in direction `d` as long as the helper
+cell under its head is marked (`marked = true`) or as long as it is blank (`marked = false`), and
+the machine halts once every pair has reached a cell of the other kind. With `erase = some s`, a
+pair also blanks the cells it passes on both tapes, except helper cells that hold `s`. -/
+abbrev walkOver [DecidableEq Symbol] (d : SignType) (marked : Bool)
+    (erase : Option Symbol := none) : MultiTapeTM (k + k) Symbol Unit :=
+  walkPairs (bif marked then Option.isSome else Option.isNone)
+    (match erase with | none => id | some _ => fun _ => none)
+    (match erase with | none => id | some s => fun h => if h = some s then h else none) d
 
-/-- A step of `rewriteHelpers` rewrites the helper cell under each head and halts. -/
-lemma step_rewriteHelpers : (rewriteHelpers g).step (pairCfg (some ()) ip W H x out) =
-    pairCfg none ip W (fun i => Function.update (H i) (x i) (g (H i (x i)))) x out := by
+variable {go : Option Symbol → Bool} {g fW fH : Option Symbol → Option Symbol} {d e : SignType}
+
+/-- A step of `once` rewrites the helper cell under each head, moves every pair and halts. -/
+lemma step_once : (once g e).step (pairCfg (some ()) ip W H x out) =
+    pairCfg none ip W (fun i => Function.update (H i) (x i) (g (H i (x i))))
+      (fun i => x i + e) out := by
   rw [step_of_state rfl]
-  simp only [rewriteHelpers, tr_ofTr, Cfg.workTapeSymbols, pairCfg_workTapes, pairCfg_workTapePos,
+  simp only [once, tr_ofTr, Cfg.workTapeSymbols, pairCfg_workTapes, pairCfg_workTapePos,
     Fin.append_right]
   refine eq_pairCfg rfl (by simp [Action.apply]) ?_ ?_ ?_ ?_ (by simp [Action.apply]) <;>
     intro i <;> simp [Action.apply]
 
-/-- **The run of `rewriteHelpers`.** In one step the helper cell under each head is rewritten by
-`g`, and nothing else changes. -/
-theorem exists_runPath_rewriteHelpers (g : Option Symbol → Option Symbol)
-    (hH : ∀ i, Function.update (H i) (x i) (g (H i (x i))) = H' i) (hS : ∀ i, x i ∈ S i) :
-    ∃ p : (rewriteHelpers g).RunPath input, p.head = pairCfg (some ()) ip W H x out ∧
-      p.last = pairCfg none ip W H' x out ∧ p.length ≤ 1 ∧
+/-- **The run of `once`.** In one step the helper cell under each head is rewritten by `g` and
+every pair moves by `e`. -/
+theorem exists_runPath_once (g : Option Symbol → Option Symbol) (e : SignType)
+    (hH : ∀ i, Function.update (H i) (x i) (g (H i (x i))) = H' i) (hy : ∀ i, x i + e = y i)
+    (hS : ∀ i, x i ∈ S i) (hS' : ∀ i, y i ∈ S i) :
+    ∃ p : (once g e).RunPath input, p.head = pairCfg (some ()) ip W H x out ∧
+      p.last = pairCfg none ip W H' y out ∧ p.length ≤ 1 ∧
       ∀ c ∈ p, ∀ l, c.workTapePos l ∈ Fin.append S S l := by
   obtain rfl : H' = _ := funext fun i => (hH i).symm
+  obtain rfl : y = _ := funext fun i => (hy i).symm
   refine ⟨(RelSeries.singleton _ (pairCfg (some ()) ip W H x out)).snoc _
-    (show ((RelSeries.singleton _ _).last, _) ∈ _ from step_iff.mpr step_rewriteHelpers),
+    (show ((RelSeries.singleton _ _).last, _) ∈ _ from step_iff.mpr step_once),
     by simp, by simp, by simp, fun _ hc => ?_⟩
-  rcases RelSeries.mem_snoc.mp hc with ⟨_, rfl⟩ | rfl <;> exact forall_append_mem_append.mpr hS
+  rcases RelSeries.mem_snoc.mp hc with ⟨_, rfl⟩ | rfl
+  exacts [forall_append_mem_append.mpr hS, forall_append_mem_append.mpr hS']
 
 /-- **A step of the walk.** Every pair that goes rewrites its cells by `fW` and `fH` and moves by
 `d`, and the machine halts if no pair goes. -/
