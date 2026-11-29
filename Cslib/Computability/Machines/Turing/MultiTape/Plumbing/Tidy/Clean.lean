@@ -308,7 +308,7 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
     (fun i => by have := hn i; have := hLx i; lia) fun i => walks_right ⟨hLx i, hxR i⟩ (hS i))
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_once
     (ip := p.last.inputPos) (out := p.last.output) (W := p.last.workTapes)
-    (x := fun i => R i + 1) (y := R) id (-1)
+    (H := fun i => helperTape origin mark (L i) (R i)) (x := fun i => R i + 1) (y := R) id (-1)
     (fun _ => Function.update_eq_self _ _) (fun _ => by simp)
     (fun i => hmem i (R i + 1) (by have := h0 i; lia))
     fun i => hmem i (R i) (by have := h0 i; lia))
