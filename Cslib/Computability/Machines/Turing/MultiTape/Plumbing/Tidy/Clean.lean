@@ -86,7 +86,7 @@ variable {origin mark : Symbol} {T T' W : ℤ → Option Symbol} {V S : Finset �
 def helperTape (origin mark : Symbol) (l r z : ℤ) : Option Symbol :=
   if l ≤ z ∧ z ≤ r then some (if z = 0 then origin else mark) else none
 
-attribute [local grind =] walked Function.update_apply SignType.coe_zero SignType.coe_one
+attribute [local grind =] walked passed Function.update_apply SignType.coe_zero SignType.coe_one
   SignType.coe_neg_one
 
 lemma helperTape_zero :
@@ -141,24 +141,25 @@ lemma Marked.step (h : Marked V T x l r) (hx : x ∈ V) (hT : ∀ z, z ≠ x →
       lia
 
 /-- Passing the marks rightwards from a head within them, to the cell right of them. -/
-lemma walks_right (hx : l ≤ x ∧ x ≤ r) (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
-    Walks Option.isSome id id 1 W (helperTape origin mark l r) W
-      (helperTape origin mark l r) x (r + 1) (r - x + 1).toNat S := by
+lemma walks_right [DecidableEq Symbol] (hx : l ≤ x ∧ x ≤ r)
+    (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
+    Walks 1 true none W (helperTape origin mark l r) W (helperTape origin mark l r) x (r + 1)
+      (r - x + 1).toNat S := by
   constructor <;> grind
 
 /-- Passing the marks leftwards from their right end to the cell left of them, erasing the work
 tape and every mark but the origin. -/
 lemma walks_erase [DecidableEq Symbol] (hom : origin ≠ mark) (h0 : l ≤ 0 ∧ 0 ≤ r)
     (hW : ∀ z, W z ≠ none → l ≤ z ∧ z ≤ r) (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
-    Walks Option.isSome (fun _ => none) (fun h => if h = some origin then h else none) (-1) W
-      (helperTape origin mark l r) (fun _ => none) (helperTape origin mark 0 0) r (l - 1)
-      (r - l + 1).toNat S := by
+    Walks (-1) true (some origin) W (helperTape origin mark l r) (fun _ => none)
+      (helperTape origin mark 0 0) r (l - 1) (r - l + 1).toNat S := by
   constructor <;> grind
 
 /-- Passing the blanks rightwards from left of the marks to the origin. -/
-lemma walks_home (h0 : l ≤ 0 ∧ 0 ≤ r) (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
-    Walks Option.isNone id id 1 (fun _ => none) (helperTape origin mark 0 0)
-      (fun _ => none) (helperTape origin mark 0 0) (l - 1) 0 (1 - l).toNat S := by
+lemma walks_home [DecidableEq Symbol] (h0 : l ≤ 0 ∧ 0 ≤ r)
+    (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
+    Walks 1 false none (fun _ => none) (helperTape origin mark 0 0) (fun _ => none)
+      (helperTape origin mark 0 0) (l - 1) 0 (1 - l).toNat S := by
   constructor <;> grind
 
 variable (origin mark) in
@@ -302,7 +303,7 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
     (ip := p.last.inputPos) (out := p.last.output) (y := x) (fun h => some (h.getD mark)) 0
     (fun i => (hinv i).update_helperTape) (fun _ => by simp)
     (fun i => hVS i (hV _ p.last_mem i)) fun i => hVS i (hV _ p.last_mem i))
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkOver
     (ip := p.last.inputPos) (out := p.last.output) (by decide)
     (m := fun i => (R i - x i + 1).toNat) (n := s)
     (fun i => by have := hn i; have := hLx i; lia) fun i => walks_right ⟨hLx i, hxR i⟩ (hS i))
@@ -312,11 +313,11 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
     (fun _ => Function.update_eq_self _ _) (fun _ => by simp)
     (fun i => hmem i (R i + 1) (by have := h0 i; lia))
     fun i => hmem i (R i) (by have := h0 i; lia))
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkOver
     (ip := p.last.inputPos) (out := p.last.output) (by decide)
     (m := fun i => (R i - L i + 1).toNat) (n := s) (fun i => by have := hn i; lia)
     fun i => walks_erase hom (h0 i) (hLR i).blank (hS i))
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkPairs
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkOver
     (ip := p.last.inputPos) (out := p.last.output) (by decide)
     (m := fun i => (1 - L i).toNat) (n := s)
     (fun i => by have := hn i; have := h0 i; lia) fun i => walks_home (h0 i) (hS i))
