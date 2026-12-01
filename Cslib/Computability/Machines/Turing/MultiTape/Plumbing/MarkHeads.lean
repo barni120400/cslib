@@ -1,0 +1,57 @@
+/-
+Copyright (c) 2026 Aviv Bar Natan. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Aviv Bar Natan
+-/
+
+module
+
+public import Cslib.Computability.Machines.Turing.MultiTape.Deterministic
+public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.HelperTapes
+
+/-!
+# A machine that marks the helper cells under the heads
+
+`markHeads k s` is a one-step machine on work tapes with helper tapes (see
+`Turing.Cfg.withHelpers`). It writes on the helper cell under each head and halts. It never changes
+a work tape, never moves a head and never outputs.
+
+With `s = some a` it marks: a blank helper cell gets the symbol `a`, and a cell that already holds
+a symbol keeps it. With `s = none` it erases the helper cell.
+
+## Main results
+
+* `Turing.MultiTapeTM.markHeads`: the machine.
+* `Turing.MultiTapeTM.runsWithin_markHeads`: its run, of one step.
+-/
+
+@[expose] public section
+
+namespace Turing.MultiTapeTM
+
+variable {k : ℕ} {Symbol State : Type*} {input : List Symbol}
+
+/-- The one-step machine that writes on the helper cell under each head. With `s = some a` a blank
+helper cell gets `a` and any other cell keeps its symbol, and with `s = none` the helper cell is
+erased. -/
+def markHeads (k : ℕ) (s : Option Symbol) : MultiTapeTM (k + k) Symbol Unit :=
+  ofTr () fun _ _ work =>
+    Action.withHelpers ⟨0, fun _ => (none, 0), none, none⟩ fun i =>
+      some (s.map (work (Fin.natAdd k i)).getD)
+
+/-- **The run of `markHeads`.** Started on a configuration with helper tapes, it halts after one
+step, having written on the helper cell under each head. -/
+theorem runsWithin_markHeads (s : Option Symbol) (c : Cfg k Symbol State input)
+    (helpers : Fin k → ℤ → Option Symbol) {S : Fin k → Finset ℤ}
+    (hS : ∀ i, c.workTapePos i ∈ S i) :
+    (markHeads k s).RunsWithin (Fin.append S S) ((c.withHelpers helpers).withState (some ()))
+      ((c.withHelpers fun i => Function.update (helpers i) (c.workTapePos i)
+        (s.map (helpers i (c.workTapePos i)).getD)).withState none) 1 := by
+  have hS' := Cfg.workTapePos_withHelpers_mem hS helpers
+  refine .single (step_iff.mpr ?_) hS' hS'
+  rw [show (c.withHelpers helpers).withState (some ()) = (c.withState (some ())).withHelpers helpers
+    from rfl, step_of_state rfl, markHeads, tr_ofTr, Cfg.workTapeSymbols_withHelpers,
+    Action.apply_withHelpers]
+  refine Cfg.ext rfl ?_ ?_ ?_ ?_ <;> simp [Action.apply, Cfg.withState]
+
+end Turing.MultiTapeTM

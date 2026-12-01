@@ -118,7 +118,7 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.ExtendTapes
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.ForwardWork
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.HelperTapes
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.InputFromTape
-public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.MarkAndMove
+public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.MarkHeads
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.OutputToTape
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.RepeatUntilBlank
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.RewindInput
