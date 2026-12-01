@@ -99,11 +99,10 @@ private theorem exists_step_withHelpers {c c' : Cfg k Symbol State input} (hstep
   rcases c.state.eq_none_or_eq_some with hq | ⟨q, hq⟩
   · obtain rfl : c' = c := (MultiTapeNTM.step_of_halt hq).mp hstep
     exact ⟨helpers, (MultiTapeNTM.step_of_halt (c := Cfg.withHelpers _ helpers) hq).mpr rfl,
-      fun i => by
-      rw [← markCell_markedTape, ← hhelpers, markCell_markCell]⟩
+      fun i => by rw [← markCell_markedTape, ← hhelpers, markCell_markCell]⟩
   · obtain rfl : tm.step c = c' := step_iff.mp hstep
-    exact ⟨_, step_iff.mpr (step_withHelpers tm mark hq helpers), fun i => by
-      rw [hhelpers, markCell_markedTape]⟩
+    exact ⟨_, step_iff.mpr (step_withHelpers tm mark hq helpers),
+      fun i => by rw [hhelpers, markCell_markedTape]⟩
 
 /-- `tm.withHelpers mark`, started on helper tapes that hold only `origin`, follows a run path of
 `tm` step by step. Marking the cells under the heads then gives helper tapes that mark the cells
@@ -117,14 +116,14 @@ private theorem runsWithin_withHelpers (p : tm.RunPath input) {S : Fin k → Fin
         markedTape mark origin (p.visitedByTapeHead i) := by
   induction p using RelSeries.inductionOn' with
   | singleton c =>
-    exact ⟨_, .refl (Cfg.workTapePos_withHelpers_mem (hS c ⟨0, rfl⟩) _), fun i => by
-      simp [markCell_markedTape]⟩
+    exact ⟨_, .refl (Cfg.workTapePos_withHelpers_mem (hS c ⟨0, rfl⟩) _),
+      fun i => by simp [markCell_markedTape]⟩
   | snoc p c hc ih =>
     obtain ⟨helpers, hrun, hhelpers⟩ := ih fun d hd => hS d (RelSeries.mem_snoc.mpr (.inl hd))
     obtain ⟨helpers', hstep, hhelpers'⟩ := exists_step_withHelpers hc hhelpers
-    exact ⟨helpers', by simpa using hrun.tail hstep (Cfg.workTapePos_withHelpers_mem
-      (hS c (RelSeries.mem_snoc.mpr (.inr rfl))) _), by
-      simpa [RunPath.visitedByTapeHead_snoc] using hhelpers'⟩
+    refine ⟨helpers', ?_, by simpa [RunPath.visitedByTapeHead_snoc] using hhelpers'⟩
+    simpa using hrun.tail hstep
+      (Cfg.workTapePos_withHelpers_mem (hS c (RelSeries.mem_snoc.mpr (.inr rfl))) _)
 
 /-- `tm` with helper tapes that end up marking the cells its heads visit: it writes `origin` on
 cell `0` of every helper tape, runs `tm.withHelpers mark`, and marks the cells the heads end on. -/
