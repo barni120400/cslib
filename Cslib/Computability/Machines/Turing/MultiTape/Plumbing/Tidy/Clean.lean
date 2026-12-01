@@ -18,22 +18,17 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.Defs
 
 `tidy tm origin mark` runs `tm` and then clears its work tapes and returns every head to its start,
 so it computes tidily whatever `tm` computes. Each work tape of `tm` gets a helper tape, and the two
-form a pair in the sense of `Turing.MultiTapeTM.pairCfg`. The machine first writes `origin` on
-every helper. It then runs `tm` on the work tapes while marking, on the helper of each tape, every
-cell its head stands on (`track`). A head moves at most one cell per step, so the marked cells form
-an interval around the origin, and the work tape is blank outside of it. The work tape alone cannot
+form a pair in the sense of `Plumbing.Pairs`: their heads move together.
+
+While `tm` runs, the helper records the cells its head visits (`track`): `origin` on the start cell
+and `mark` on the others. A head moves at most one cell per step, so the marked cells form an
+interval around the origin, and the work tape is blank outside of it. The work tape alone cannot
 tell where its contents end, since `tm` may leave blanks inside them, and a single mark cannot tell
 where the origin is, hence the two symbols.
 
-Cleaning alternates the two machines on pairs, `Turing.MultiTapeTM.once` and
-`Turing.MultiTapeTM.walkOver`:
-
-1. mark the cell under each head, which may stand just outside the interval;
-2. pass the marks rightwards, to the cell right of them, and step back;
-3. pass the marks leftwards, erasing the work tape and every mark but the origin;
-4. pass the blanks rightwards to the origin, and erase it.
-
-Last, `Turing.MultiTapeTM.rewindInput` returns the input head.
+Cleaning then walks the marked interval with the two machines on pairs,
+`Turing.MultiTapeTM.markAndMove` and `Turing.MultiTapeTM.walkOver`. The steps are listed at
+`Turing.MultiTapeTM.tidy`.
 
 ## Main definitions
 
@@ -52,9 +47,9 @@ namespace Turing.MultiTapeTM
 
 variable {k : ℕ} {Symbol State : Type*} {input : List Symbol}
 
-/-- `tm` on the work tapes `Fin.castAdd k i`, writing `mark` on the helper tape `Fin.natAdd k i`
-under head `i` at every step, unless the helper cell already holds a symbol. The helper heads move
-with the work heads. -/
+/-- `tm` on the work tapes `Fin.castAdd k i`, with a helper tape `Fin.natAdd k i` beside each. At
+every step it writes `mark` on the helper cell under each head, unless that cell already holds a
+symbol. The helper heads move with the work heads. -/
 @[expose] public noncomputable def track (tm : MultiTapeTM k Symbol State) (mark : Symbol) :
     MultiTapeTM (k + k) Symbol State :=
   tm.adapt
@@ -62,62 +57,62 @@ with the work heads. -/
       action := fun heads a => { a with workTapes := Fin.append a.workTapes fun i =>
         (some (some ((heads.workTapeSymbols (Fin.natAdd k i)).getD mark)), (a.workTapes i).2) } }
 
-/-- **Tidying a machine.** Write `origin` on every helper, run `tm` marking the visited cells
-(`track`), mark the cells under the heads, pass the marks rightwards and step back, pass them
-leftwards erasing the work tapes and every mark but the origin, pass the blanks rightwards to the
-origin and erase it, and rewind the input head. -/
+/-- **Tidying a machine.** `tidy tm origin mark` runs `tm` with a helper tape beside every work
+tape, and then cleans up. On every pair of tapes at once:
+
+1. `markAndMove (some origin) 0` writes `origin` on the helper, on the start cell;
+2. `track tm mark` runs `tm`, writing `mark` on the helper cell of every cell a head leaves;
+3. `markAndMove (some mark) 0` marks the cell the head has stopped on;
+4. `walkOver 1 true` moves right over the marked cells, to the first blank helper cell;
+5. `markAndMove none (-1)` steps back onto the last marked cell;
+6. `walkOver (-1) true (some mark)` moves left over the marked cells, erasing the work tape and
+   the marks, so that only `origin` is left;
+7. `walkOver 1 false` moves right over the blank cells, back to the origin;
+8. `markAndMove none 0` erases the origin.
+
+Last, `rewindInput` returns the input head to its start. -/
 @[expose] public noncomputable def tidy [DecidableEq Symbol] (tm : MultiTapeTM k Symbol State)
     (origin mark : Symbol) :=
-  ((((((((once (fun _ => some origin) 0).seq (track tm mark)).seq
-    (once (fun h => some (h.getD mark)) 0)).seq
+  ((((((((markAndMove (some origin) 0).seq (track tm mark)).seq
+    (markAndMove (some mark) 0)).seq
     (walkOver 1 true)).seq
-    (once id (-1))).seq
-    (walkOver (-1) true (some origin))).seq
+    (markAndMove none (-1))).seq
+    (walkOver (-1) true (some mark))).seq
     (walkOver 1 false)).seq
-    (once (fun _ => none) 0)).seq
+    (markAndMove none 0)).seq
     ((rewindInput Symbol).extendTapes (noTapes (k + k)))
 
 namespace Tidy
 
-variable {origin mark : Symbol} {T T' W : ℤ → Option Symbol} {V S : Finset ℤ} {l r x x' : ℤ}
+variable {origin mark : Symbol} {tape tape' : ℤ → Option Symbol} {S : Finset ℤ} {l r x x' : ℤ}
 
-/-- A helper tape marking `[l, r]`: `origin` at `0` and `mark` on the other cells. -/
+/-- The helper tape that marks the cells `l, …, r`: `origin` on cell `0` and `mark` on the
+others. -/
 @[local grind =]
 def helperTape (origin mark : Symbol) (l r z : ℤ) : Option Symbol :=
   if l ≤ z ∧ z ≤ r then some (if z = 0 then origin else mark) else none
 
-attribute [local grind =] walked passed Function.update_apply SignType.coe_zero SignType.coe_one
-  SignType.coe_neg_one
+attribute [local grind =] Function.update_apply SignType.coe_zero SignType.coe_one
+  SignType.coe_neg_one Finset.mem_uIcc
 
-lemma helperTape_zero :
-    Function.update (fun _ => none) 0 (some origin) = helperTape origin mark 0 0 := by
-  funext z
-  grind
-
-/-- Erasing the origin of a helper tape that marks nothing else leaves it blank. -/
-lemma update_helperTape_zero :
-    Function.update (helperTape origin mark 0 0) 0 none = fun _ => none := by
-  funext z
-  grind
-
-/-- The marks `[l, r]` on the helper of a tape `T` with its head at `x`: they contain the origin,
-lie in `V`, reach to the cells next to the head and contain the nonblank cells of `T`. -/
-structure Marked (V : Finset ℤ) (T : ℤ → Option Symbol) (x l r : ℤ) : Prop where
-  /-- the marks start left of the origin -/
+/-- The invariant of tracking, for one work tape `tape` with its head at `x`, whose helper marks
+the cells `l, …, r`. -/
+structure Marked (S : Finset ℤ) (tape : ℤ → Option Symbol) (x l r : ℤ) : Prop where
+  /-- the marked cells start at or left of the origin -/
   le_zero : l ≤ 0
-  /-- the marks end right of the origin -/
+  /-- the marked cells end at or right of the origin -/
   zero_le : 0 ≤ r
-  /-- the head is at most one cell left of the marks -/
+  /-- the head is at most one cell left of the marked cells -/
   le_pos : l - 1 ≤ x
-  /-- the head is at most one cell right of the marks -/
+  /-- the head is at most one cell right of the marked cells -/
   pos_le : x ≤ r + 1
-  /-- the marked cells are in `V` -/
-  subset : Finset.Icc l r ⊆ V
-  /-- the tape is blank outside the marks -/
-  blank : ∀ z, T z ≠ none → l ≤ z ∧ z ≤ r
+  /-- the marked cells are in `S` -/
+  subset : Finset.Icc l r ⊆ S
+  /-- the tape is blank outside the marked cells -/
+  blank : ∀ z, tape z ≠ none → l ≤ z ∧ z ≤ r
 
-/-- Marking the cell under the head extends the marks to it. -/
-lemma Marked.update_helperTape (h : Marked V T x l r) :
+/-- Marking the cell under the head extends the marked cells to it. -/
+lemma Marked.update_helperTape (h : Marked S tape x l r) :
     Function.update (helperTape origin mark l r) x
         (some ((helperTape origin mark l r x).getD mark)) =
       helperTape origin mark (min l x) (max r x) := by
@@ -125,108 +120,93 @@ lemma Marked.update_helperTape (h : Marked V T x l r) :
   funext z
   grind
 
-/-- A step that marks the cell `x ∈ V` under the head, changes the tape only there and moves the
-head by at most one cell keeps the tape marked. -/
-lemma Marked.step (h : Marked V T x l r) (hx : x ∈ V) (hT : ∀ z, z ≠ x → T' z = T z)
-    (hx' : |x' - x| ≤ 1) : Marked V T' x' (min l x) (max r x) := by
-  obtain ⟨hl, hr, hlx, hxr, hV, hT₀⟩ := h
+/-- A step that marks the cell `x ∈ S` under the head, changes the tape only there and moves the
+head by at most one cell keeps the invariant. -/
+lemma Marked.step (h : Marked S tape x l r) (hx : x ∈ S) (htape : ∀ z, z ≠ x → tape' z = tape z)
+    (hx' : |x' - x| ≤ 1) : Marked S tape' x' (min l x) (max r x) := by
+  obtain ⟨hl, hr, hlx, hxr, hS, hblank⟩ := h
   have := abs_le.mp hx'
   refine ⟨by lia, by lia, by lia, by lia, fun z hz => ?_, fun z hz => ?_⟩
   · by_cases hzx : z = x
     · exact hzx ▸ hx
-    · exact hV (by grind)
+    · exact hS (by grind)
   · by_cases hzx : z = x
     · lia
-    · have := hT₀ z (hT z hzx ▸ hz)
+    · have := hblank z (htape z hzx ▸ hz)
       lia
 
-/-- Passing the marks rightwards from a head within them, to the cell right of them. -/
-lemma walks_right [DecidableEq Symbol] (hx : l ≤ x ∧ x ≤ r)
-    (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
-    Walks 1 true none W (helperTape origin mark l r) W (helperTape origin mark l r) x (r + 1)
-      (r - x + 1).toNat S := by
-  constructor <;> grind
+variable {S : Fin k → Finset ℤ} {tm : MultiTapeTM k Symbol State}
+  {c c' : Cfg k Symbol State input} {l r : Fin k → ℤ}
 
-/-- Passing the marks leftwards from their right end to the cell left of them, erasing the work
-tape and every mark but the origin. -/
-lemma walks_erase [DecidableEq Symbol] (hom : origin ≠ mark) (h0 : l ≤ 0 ∧ 0 ≤ r)
-    (hW : ∀ z, W z ≠ none → l ≤ z ∧ z ≤ r) (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
-    Walks (-1) true (some origin) W (helperTape origin mark l r) (fun _ => none)
-      (helperTape origin mark 0 0) r (l - 1) (r - l + 1).toNat S := by
-  constructor <;> grind
-
-/-- Passing the blanks rightwards from left of the marks to the origin. -/
-lemma walks_home [DecidableEq Symbol] (h0 : l ≤ 0 ∧ 0 ≤ r)
-    (hS : Finset.Icc (l - 1) (r + 1) ⊆ S) :
-    Walks 1 false none (fun _ => none) (helperTape origin mark 0 0) (fun _ => none)
-      (helperTape origin mark 0 0) (l - 1) 0 (1 - l).toNat S := by
-  constructor <;> grind
-
-variable (origin mark) in
-/-- `C` is `c` with a helper for every work tape, whose marks `[l i, r i]` lie in `V i`. -/
-def Tracks (V : Fin k → Finset ℤ) (c : Cfg k Symbol State input)
-    (C : Cfg (k + k) Symbol State input) : Prop :=
-  ∃ l r : Fin k → ℤ, C = pairCfg c.state c.inputPos c.workTapes
-      (fun i => helperTape origin mark (l i) (r i)) c.workTapePos c.output ∧
-    ∀ i, Marked (V i) (c.workTapes i) (c.workTapePos i) (l i) (r i)
-
-variable {V S : Fin k → Finset ℤ} {tm : MultiTapeTM k Symbol State}
-  {c c' : Cfg k Symbol State input} {C : Cfg (k + k) Symbol State input}
-
-/-- Both heads of every pair of a tracking configuration are where the head of `c` is. -/
-lemma Tracks.workTapePos_mem (hC : Tracks origin mark V c C) (hc : ∀ i, c.workTapePos i ∈ S i) :
-    ∀ j, C.workTapePos j ∈ Fin.append S S j := by
-  obtain ⟨l, r, rfl, -⟩ := hC
-  exact forall_append_mem_append.mpr hc
-
-/-- **Tracking a step.** A step of `tm` from a configuration with its heads in `V` is a step of
-`track tm mark`, which marks the cells it leaves. -/
-lemma Tracks.step (hC : Tracks origin mark V c C) (hstep : tm.Step c c')
-    (hc : ∀ i, c.workTapePos i ∈ V i) :
-    ∃ C', (track tm mark).Step C C' ∧ Tracks origin mark V c' C' := by
-  obtain ⟨l, r, rfl, hinv⟩ := hC
+/-- **Tracking a step.** A step of `tm` from `c` to `c'` is a step of `track tm mark` between the
+same configurations with helper tapes, which marks the cells the heads leave. -/
+lemma step_track (hstep : tm.Step c c') (hc : ∀ i, c.workTapePos i ∈ S i)
+    (hmarked : ∀ i, Marked (S i) (c.workTapes i) (c.workTapePos i) (l i) (r i)) :
+    ∃ l' r' : Fin k → ℤ,
+      (track tm mark).Step
+        ⟨c.state, c.inputPos, Fin.append c.workTapes fun i => helperTape origin mark (l i) (r i),
+          Fin.append c.workTapePos c.workTapePos, c.output⟩
+        ⟨c'.state, c'.inputPos,
+          Fin.append c'.workTapes fun i => helperTape origin mark (l' i) (r' i),
+          Fin.append c'.workTapePos c'.workTapePos, c'.output⟩ ∧
+      ∀ i, Marked (S i) (c'.workTapes i) (c'.workTapePos i) (l' i) (r' i) := by
   obtain hq | ⟨q, hq⟩ := c.state.eq_none_or_eq_some
   · obtain rfl := (MultiTapeNTM.step_of_halt hq).mp hstep
-    exact ⟨_, (MultiTapeNTM.step_of_halt (show (pairCfg ..).Halted from hq)).mpr rfl, l, r, rfl,
-      hinv⟩
+    exact ⟨l, r, (MultiTapeNTM.step_of_halt (c := ⟨c'.state, _, _, _, _⟩) hq).mpr rfl, hmarked⟩
   · have hs := hstep
     simp only [MultiTapeNTM.Step, hq] at hs
     obtain ⟨a, ha, rfl⟩ := hs
-    refine ⟨_, ?_, fun i => min (l i) (c.workTapePos i), fun i => max (r i) (c.workTapePos i), rfl,
-      fun i => (hinv i).step (hc i) (fun _ => MultiTapeNTM.Step.workTapes_eq_of_ne hstep)
+    refine ⟨fun i => min (l i) (c.workTapePos i), fun i => max (r i) (c.workTapePos i), ?_,
+      fun i => (hmarked i).step (hc i) (fun _ => MultiTapeNTM.Step.workTapes_eq_of_ne hstep)
         (MultiTapeNTM.Step.workTapePos_le hstep i)⟩
-    -- `track tm mark` performs the adapted action of `a`, which marks the cell it leaves
-    simp only [MultiTapeNTM.Step, pairCfg_state, hq, track]
-    refine ⟨_, follows_adapt q (Cfg.headSymbols _) a ?_, Eq.symm ?_⟩
-    · simp only [Cfg.headSymbols, pairCfg, Function.comp_def, Cfg.workTapeSymbols,
-        Fin.append_left]
+    -- `track tm mark` performs the adapted action of `a`, which marks the cells it leaves
+    simp only [MultiTapeNTM.Step, hq, track]
+    refine ⟨_, follows_adapt q (Cfg.headSymbols _) a ?_, ?_⟩
+    · simp only [Cfg.headSymbols, Function.comp_def, Cfg.workTapeSymbols, Fin.append_left]
       exact ha
-    · refine eq_pairCfg rfl rfl ?_ ?_ ?_ ?_ rfl <;> intro i <;>
-        simp [Action.apply, Cfg.workTapeSymbols, (hinv i).update_helperTape]
+    · refine Cfg.ext rfl rfl (funext fun j => ?_) (funext fun j => ?_) rfl <;>
+        cases j using Fin.addCases <;>
+        simp [Action.apply, Cfg.workTapeSymbols, (hmarked _).update_helperTape]
 
-/-- **Tracking a run.** A run path of `tm` with its heads in `V` lifts to a run path of
-`track tm mark` of the same length with its heads in `V`, ending in a configuration that tracks
-its end. -/
-lemma exists_runPath_track (p : tm.RunPath input) (hV : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ V i)
-    (hC : Tracks origin mark V p.head C) :
-    ∃ P : (track tm mark).RunPath input, P.head = C ∧ P.length = p.length ∧
-      Tracks origin mark V p.last P.last ∧ ∀ D ∈ P, ∀ j, D.workTapePos j ∈ Fin.append V V j := by
+/-- **Tracking a run.** A run path of `tm` from its initial configuration, with its heads in `S`,
+is a run path of `track tm mark` of the same length, from the initial configuration with `origin`
+on every helper. Its last configuration is the last one of `p`, with helpers that mark cells
+`l i, …, r i` of `S i`. -/
+lemma exists_runPath_track (p : tm.RunPath input) (hp : p.head = tm.initCfg input)
+    (hS : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ S i) :
+    ∃ (q : (track tm mark).RunPath input) (l r : Fin k → ℤ),
+      q.head = ⟨some tm.q₀, 1, Fin.append (fun _ _ => none) fun _ => helperTape origin mark 0 0,
+        Fin.append (fun _ => 0) fun _ => 0, []⟩ ∧
+      q.last = ⟨p.last.state, p.last.inputPos,
+        Fin.append p.last.workTapes fun i => helperTape origin mark (l i) (r i),
+        Fin.append p.last.workTapePos p.last.workTapePos, p.last.output⟩ ∧
+      q.length = p.length ∧
+      (∀ i, Marked (S i) (p.last.workTapes i) (p.last.workTapePos i) (l i) (r i)) ∧
+      ∀ c ∈ q, ∀ j, c.workTapePos j ∈ Fin.append S S j := by
   induction p using RelSeries.inductionOn' with
   | singleton c =>
-    exact ⟨.singleton _ C, rfl, rfl, hC, fun _ ⟨_, hD⟩ => hD ▸ hC.workTapePos_mem (hV c ⟨0, rfl⟩)⟩
+    obtain rfl : c = tm.initCfg input := hp
+    have h0 i : (0 : ℤ) ∈ S i := by simpa using hS _ ⟨0, rfl⟩ i
+    exact ⟨.singleton _ _, fun _ => 0, fun _ => 0, rfl, rfl, rfl,
+      fun i => ⟨le_rfl, le_rfl, by simp, by simp, by simpa using h0 i, by simp⟩,
+      fun _ ⟨_, hc⟩ => hc ▸ forall_append_mem_append.mpr h0⟩
   | snoc p c h ih =>
-    have hV' d (hd : d ∈ p) := hV d (RelSeries.mem_snoc.mpr (.inl hd))
-    obtain ⟨P, hPh, hPlen, hPl, hP⟩ := ih hV' (by simpa using hC)
-    obtain ⟨C', hstep, hC'⟩ := hPl.step h (hV' _ p.last_mem)
-    exact ⟨P.snoc C' hstep, by simpa using hPh, by simp [hPlen], by simpa using hC', fun _ hD =>
-      (RelSeries.mem_snoc.mp hD).elim (hP _)
-        (· ▸ hC'.workTapePos_mem (hV c (RelSeries.mem_snoc.mpr (.inr rfl))))⟩
+    have hS' d (hd : d ∈ p) := hS d (RelSeries.mem_snoc.mpr (.inl hd))
+    obtain ⟨q, l, r, hqh, hql, hqlen, hmarked, hq⟩ := ih (by simpa using hp) hS'
+    obtain ⟨l', r', hstep, hmarked'⟩ :=
+      step_track (origin := origin) (mark := mark) h (hS' _ p.last_mem) hmarked
+    rw [← hql] at hstep
+    exact ⟨q.snoc _ hstep, l', r', by simpa using hqh, by simp, by simp [hqlen],
+      by simpa using hmarked', fun _ hc => (RelSeries.mem_snoc.mp hc).elim (hq _)
+        (· ▸ forall_append_mem_append.mpr (hS c (RelSeries.mem_snoc.mpr (.inr rfl))))⟩
 
 /-- Blank word tapes, as pairs of tapes. -/
-lemma wordsCfg_eq_pairCfg (q : Option State) (out : List Symbol) :
+lemma wordsCfg_nil_append (q : Option State) (out : List Symbol) :
     wordsCfg input q (fun _ : Fin (k + k) => []) out =
-      pairCfg q 1 (fun _ _ => none) (fun _ _ => none) (fun _ => 0) out :=
-  eq_pairCfg rfl rfl (by simp [wordsCfg]) (by simp [wordsCfg]) (by simp) (by simp) rfl
+      ⟨q, 1, Fin.append (fun _ _ => none) fun _ _ => none, Fin.append (fun _ => 0) fun _ => 0,
+        out⟩ :=
+  Cfg.ext rfl rfl (funext fun j => by cases j using Fin.addCases <;> simp [wordsCfg])
+    (funext fun j => by cases j using Fin.addCases <;> simp [wordsCfg]) rfl
 
 /-- `exists_runPath_seq` for run paths between given configurations whose heads stay in `S`. -/
 lemma exists_runPath_seq_mem {k : ℕ} {State₀ State₁ : Type*} {tm₀ : MultiTapeTM k Symbol State₀}
@@ -252,9 +232,9 @@ end Tidy
 open Tidy in
 /-- **Every computation can be made tidy.** If `tm` computes `output` from `input` in time `t` and
 space `s`, then `tidy tm origin mark` computes it tidily in time `2 * t + 3 * s + 9` and space
-`8 * s`. The marked interval of each tape lies within the cells `tm` visits, so the three walks
-take at most `s + 1` steps each, and each pair of tapes visits at most two cells more than the
-tape of `tm`; the input head is rewound in at most `t + 2` steps, on one more cell per tape. -/
+`8 * s`. The marked cells of each tape are cells `tm` visits, so the three walks take at most
+`s + 1` steps each, and each pair of tapes visits at most two cells more than the tape of `tm`; the
+input head is rewound in at most `t + 2` steps, on one more cell per tape. -/
 public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
     {tm : MultiTapeTM k Symbol State} {origin mark : Symbol} (hom : origin ≠ mark)
     {output : List Symbol} {t s : ℕ} (h : tm.ComputesInTimeAndSpace input output t s) :
@@ -263,69 +243,78 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
   obtain ⟨p, hp0, hp, rfl, ht, hs⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h
   have hV c (hc : c ∈ p) i : c.workTapePos i ∈ p.visitedByTapeHead i :=
     p.mem_visitedByTapeHead.2 ⟨c, hc, rfl⟩
-  -- the run of `tm`, tracked: the helpers mark intervals `[l i, r i]` of visited cells
-  obtain ⟨P, hPh, hPlen, ⟨l, r, hPl, hinv⟩, hP⟩ := exists_runPath_track (origin := origin)
-    (mark := mark) p hV
-    (C := pairCfg (some tm.q₀) 1 (fun _ _ => none) (fun _ => helperTape origin mark 0 0)
-      (fun _ => 0) [])
-    ⟨0, 0, by rw [hp0]; rfl, fun i => ⟨le_rfl, le_rfl, by simp [hp0], by simp [hp0],
-      by simpa [hp0] using hV _ p.head_mem i, by simp [hp0]⟩⟩
-  rw [show p.last.state = none from hp] at hPl
+  -- the run of `tm`, tracked: the helpers mark the visited cells `l' i, …, r' i`
+  obtain ⟨pt, l', r', hth, htl, htlen, hmarked, htS⟩ :=
+    exists_runPath_track (origin := origin) (mark := mark) p hp0 hV
+  rw [show p.last.state = none from hp] at htl
   set x := p.last.workTapePos
-  -- marking the cells under the heads extends the intervals to `[L i, R i]`, still visited
-  set L : Fin k → ℤ := fun i => min (l i) (x i)
-  set R : Fin k → ℤ := fun i => max (r i) (x i)
-  have hLR i : Marked (p.visitedByTapeHead i) (p.last.workTapes i) (x i) (L i) (R i) :=
-    (hinv i).step (hV _ p.last_mem i) (fun _ _ => rfl) (by simp)
-  have h0 i : L i ≤ 0 ∧ 0 ≤ R i := ⟨(hLR i).le_zero, (hLR i).zero_le⟩
-  have hn i : R i - L i + 1 ≤ s := by
-    have := (Finset.card_le_card (hLR i).subset).trans
+  -- marking the cells under the heads extends the marked cells to `l i, …, r i`
+  set l : Fin k → ℤ := fun i => min (l' i) (x i)
+  set r : Fin k → ℤ := fun i => max (r' i) (x i)
+  have hlr i : Marked (p.visitedByTapeHead i) (p.last.workTapes i) (x i) (l i) (r i) :=
+    (hmarked i).step (hV _ p.last_mem i) (fun _ _ => rfl) (by simp)
+  have h0 i : l i ≤ 0 ∧ 0 ≤ r i := ⟨(hlr i).le_zero, (hlr i).zero_le⟩
+  have hx i : l i ≤ x i ∧ x i ≤ r i := ⟨min_le_right _ _, le_max_right _ _⟩
+  have hn i : r i - l i + 1 ≤ s := by
+    have := (Finset.card_le_card (hlr i).subset).trans
       ((Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)).trans hs)
     rw [Int.card_Icc] at this
     lia
+  have hblank i := (hlr i).blank
   -- every head of every phase stays in `S i`, two cells more than `tm` visits
-  set S : Fin k → Finset ℤ := fun i => insert (L i - 1) (insert (R i + 1) (p.visitedByTapeHead i))
-  have hS i : Finset.Icc (L i - 1) (R i + 1) ⊆ S i := by have := (hLR i).subset; grind
-  have hS0 i : (0 : ℤ) ∈ S i := hS i (Finset.mem_Icc.mpr (by have := h0 i; lia))
+  set S : Fin k → Finset ℤ := fun i => insert (l i - 1) (insert (r i + 1) (p.visitedByTapeHead i))
   have hVS i : p.visitedByTapeHead i ⊆ S i :=
     (Finset.subset_insert _ _).trans (Finset.subset_insert _ _)
-  have hmem i z (hz : L i - 1 ≤ z ∧ z ≤ R i + 1) : z ∈ S i := hS i (Finset.mem_Icc.mpr hz)
-  have hLx i : L i ≤ x i := min_le_right _ _
-  have hxR i : x i ≤ R i := le_max_right _ _
+  have hS i z (hz : l i - 1 ≤ z ∧ z ≤ r i + 1) : z ∈ S i := by
+    have := (hlr i).subset
+    grind
+  have hS0 i : (0 : ℤ) ∈ S i := hS i 0 (by have := h0 i; lia)
   -- the phases before rewinding the input, joined
-  have hq := exists_runPath_once (input := input) (ip := 1) (W := fun _ _ => none) (out := [])
-    (y := fun _ => 0) (fun _ => some origin) 0 (fun _ => helperTape_zero (mark := mark))
-    (fun _ => by simp) hS0 hS0
-  have hq := exists_runPath_seq_mem (tm₁ := track tm mark) hq rfl ⟨P, hPh, hPl, hPlen.le,
-    fun D hD j => (show Fin.append _ _ j ⊆ Fin.append S S j by
-      cases j using Fin.addCases <;> simpa using hVS _) (hP D hD j)⟩
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_once
-    (ip := p.last.inputPos) (out := p.last.output) (y := x) (fun h => some (h.getD mark)) 0
-    (fun i => (hinv i).update_helperTape) (fun _ => by simp)
+  -- 1. write the origin
+  have hq := exists_runPath_markAndMove (input := input) (ip := 1) (tapes := fun _ _ => none)
+    (helpers' := fun _ => helperTape origin mark 0 0) (heads' := fun _ => 0) (out := [])
+    (some origin) 0 (fun _ => by funext z; grind) (fun _ => by simp) hS0 hS0
+  -- 2. run `tm`, marking the cells the heads leave
+  have hq := exists_runPath_seq_mem (tm₁ := track tm mark) hq rfl ⟨pt, hth, htl, htlen.le,
+    fun c hc j => (show Fin.append _ _ j ⊆ Fin.append S S j by
+      cases j using Fin.addCases <;> simpa using hVS _) (htS c hc j)⟩
+  -- 3. mark the cells the heads have stopped on
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_markAndMove
+    (ip := p.last.inputPos) (out := p.last.output) (heads' := x) (some mark) 0
+    (fun i => (hmarked i).update_helperTape) (fun _ => by simp)
     (fun i => hVS i (hV _ p.last_mem i)) fun i => hVS i (hV _ p.last_mem i))
+  -- 4. move right over the marked cells, to `r i + 1`
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkOver
-    (ip := p.last.inputPos) (out := p.last.output) (by decide)
-    (m := fun i => (R i - x i + 1).toNat) (n := s)
-    (fun i => by have := hn i; have := hLx i; lia) fun i => walks_right ⟨hLx i, hxR i⟩ (hS i))
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_once
-    (ip := p.last.inputPos) (out := p.last.output) (W := p.last.workTapes)
-    (H := fun i => helperTape origin mark (L i) (R i)) (x := fun i => R i + 1) (y := R) id (-1)
-    (fun _ => Function.update_eq_self _ _) (fun _ => by simp)
-    (fun i => hmem i (R i + 1) (by have := h0 i; lia))
-    fun i => hmem i (R i) (by have := h0 i; lia))
+    (ip := p.last.inputPos) (out := p.last.output) (tapes' := p.last.workTapes)
+    (helpers' := fun i => helperTape origin mark (l i) (r i)) (heads' := fun i => r i + 1)
+    (n := s) (by decide) (fun i => by have := hn i; have := hx i; grind)
+    (fun i z hz => by have := hx i; grind) (fun _ _ => by simp) (fun _ _ => by grind)
+    fun i z hz => hS i z (by have := hx i; grind))
+  -- 5. step back onto `r i`
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_markAndMove
+    (ip := p.last.inputPos) (out := p.last.output) (tapes := p.last.workTapes)
+    (helpers' := fun i => helperTape origin mark (l i) (r i)) (heads' := r) none (-1)
+    (fun _ => by funext z; grind) (fun _ => by simp)
+    (fun i => hS i _ (by have := h0 i; lia)) fun i => hS i _ (by have := h0 i; lia))
+  -- 6. move left over the marked cells, to `l i - 1`, erasing the work tape and the marks
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkOver
-    (ip := p.last.inputPos) (out := p.last.output) (by decide)
-    (m := fun i => (R i - L i + 1).toNat) (n := s) (fun i => by have := hn i; lia)
-    fun i => walks_erase hom (h0 i) (hLR i).blank (hS i))
+    (ip := p.last.inputPos) (out := p.last.output) (tapes' := fun _ _ => none)
+    (helpers' := fun _ => helperTape origin mark 0 0) (heads' := fun i => l i - 1)
+    (n := s) (by decide) (fun i => by have := hn i; grind)
+    (fun i z hz => by have := h0 i; grind) (fun i z => by have := hblank i z; grind)
+    (fun i z => by have := h0 i; grind) fun i z hz => hS i z (by have := h0 i; grind))
+  -- 7. move right over the blank cells, back to the origin
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkOver
-    (ip := p.last.inputPos) (out := p.last.output) (by decide)
-    (m := fun i => (1 - L i).toNat) (n := s)
-    (fun i => by have := hn i; have := h0 i; lia) fun i => walks_home (h0 i) (hS i))
+    (ip := p.last.inputPos) (out := p.last.output) (tapes' := fun _ _ => none)
+    (helpers' := fun _ => helperTape origin mark 0 0) (heads' := fun _ => 0)
+    (n := s) (by decide) (fun i => by have := hn i; have := h0 i; grind)
+    (fun i z hz => by have := h0 i; grind) (fun _ _ => by simp) (fun _ _ => by grind)
+    fun i z hz => hS i z (by have := h0 i; grind))
+  -- 8. erase the origin
   obtain ⟨q, hqh, hql, hqt, hqS⟩ := exists_runPath_seq_mem hq rfl
-    (exists_runPath_once (ip := p.last.inputPos) (out := p.last.output)
-      (W := fun _ _ => none) (y := fun _ => 0) (fun _ => none) 0
-      (fun _ => update_helperTape_zero (origin := origin) (mark := mark)) (fun _ => by simp)
-      hS0 hS0)
+    (exists_runPath_markAndMove (ip := p.last.inputPos) (out := p.last.output)
+      (tapes := fun _ _ => none) (helpers' := fun _ _ => none) (heads' := fun _ => 0) none 0
+      (fun _ => by funext z; grind) (fun _ => by simp) hS0 hS0)
   -- rewinding the input: its head moved at most `t` cells
   obtain ⟨pr, hrh, hrl, hrt, hrs⟩ := exists_runPath_rewindInput q.last
   obtain ⟨Q, hQh, hQl, hQt, hQs, -⟩ := exists_runPath_seq (p₀ := q) (p₁ := pr)
@@ -333,10 +322,10 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
   rw [hql] at hrl hrt
   have hip := inputPos_last_runPath_le p
   simp only [hp0, MultiTapeNTM.initCfg, Cfg.init, Fin.val_one] at hip
-  simp only [Cfg.mapState_inputPos, pairCfg_inputPos] at hrt
+  simp only [Cfg.mapState_inputPos] at hrt
   refine computesTidily_iff.mpr ⟨Q,
-    by rw [wordsCfg_eq_pairCfg]; exact hQh.trans (by rw [hqh]; rfl),
-    by rw [wordsCfg_eq_pairCfg]; exact hQl.trans (by rw [hrl]; rfl),
+    by rw [wordsCfg_nil_append]; exact hQh.trans (by rw [hqh]; rfl),
+    by rw [wordsCfg_nil_append]; exact hQl.trans (by rw [hrl]; rfl),
     by change Q.length ≤ _; lia, ?_⟩
   calc Q.space ≤ q.space + pr.space := hQs
     _ ≤ ∑ j, (Fin.append S S j).card + (k + k) := add_le_add (q.space_le_sum_card hqS) hrs
