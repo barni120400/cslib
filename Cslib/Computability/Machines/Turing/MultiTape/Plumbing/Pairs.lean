@@ -26,7 +26,8 @@ a symbol and *blank* otherwise. Two machines act on all pairs at once.
 ## Main results
 
 * `Turing.MultiTapeTM.exists_runPath_markAndMove`: the run of `markAndMove`.
-* `Turing.MultiTapeTM.exists_runPath_walkOver`: the run of `walkOver`.
+* `Turing.MultiTapeTM.exists_runPath_walkOver`: the run of `walkOver`, and
+  `Turing.MultiTapeTM.exists_runPath_walkOver_none` for a walk that does not erase.
 -/
 
 @[expose] public section
@@ -217,5 +218,19 @@ theorem exists_runPath_walkOver [DecidableEq Symbol] (hd : d ≠ 0)
     rw [← RelSeries.mem_toList, RelSeries.toList_cons, List.mem_cons, RelSeries.mem_toList] at hc
     rcases hc with rfl | hc
     exacts [forall_append_mem_append.mpr fun i => hS i Finset.left_mem_uIcc, hp c hc]
+
+/-- **Walking without erasing** changes no tape: `walkOver d marked` only moves every pair to
+`heads'`. -/
+theorem exists_runPath_walkOver_none [DecidableEq Symbol] (hd : d ≠ 0)
+    (hdist : ∀ i, 0 ≤ d * (heads' i - heads i) ∧ d * (heads' i - heads i) ≤ n)
+    (hcells : ∀ i, ∀ z ∈ Finset.uIcc (heads i) (heads' i),
+      (helpers i z).isSome = marked ↔ z ≠ heads' i)
+    (hS : ∀ i, Finset.uIcc (heads i) (heads' i) ⊆ S i) :
+    ∃ p : (walkOver d marked).RunPath input,
+      p.head = ⟨some (), ip, Fin.append tapes helpers, Fin.append heads heads, out⟩ ∧
+      p.last = ⟨none, ip, Fin.append tapes helpers, Fin.append heads' heads', out⟩ ∧
+      p.length ≤ n + 1 ∧ ∀ c ∈ p, ∀ j, c.workTapePos j ∈ Fin.append S S j :=
+  exists_runPath_walkOver hd hdist hcells (fun _ _ => by simp)
+    (fun _ _ => (ite_eq_right_iff.mpr fun h => h.1.symm).symm) hS
 
 end Turing.MultiTapeTM

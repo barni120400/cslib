@@ -84,7 +84,8 @@ Last, `rewindInput` returns the input head to its start. -/
 
 namespace Tidy
 
-variable {origin mark : Symbol} {tape tape' : ℤ → Option Symbol} {S : Finset ℤ} {l r x x' : ℤ}
+variable {origin mark : Symbol} {tape tape' : ℤ → Option Symbol} {S : Finset ℤ}
+  {l r x x' z : ℤ}
 
 /-- The helper tape that marks the cells `l, …, r`: `origin` on cell `0` and `mark` on the
 others. -/
@@ -92,8 +93,29 @@ others. -/
 def helperTape (origin mark : Symbol) (l r z : ℤ) : Option Symbol :=
   if l ≤ z ∧ z ≤ r then some (if z = 0 then origin else mark) else none
 
-attribute [local grind =] Function.update_apply SignType.coe_zero SignType.coe_one
-  SignType.coe_neg_one Finset.mem_uIcc
+attribute [local grind =] Function.update_apply
+
+/-- A helper cell is marked exactly when it is one of the marked cells. -/
+lemma isSome_helperTape : (helperTape origin mark l r z).isSome = true ↔ l ≤ z ∧ z ≤ r := by
+  grind
+
+/-- Writing `origin` on a blank helper marks the start cell. -/
+lemma update_none_zero :
+    Function.update (fun _ => none) 0 (some origin) = helperTape origin mark 0 0 := by
+  funext z
+  grind
+
+/-- Erasing a blank cell of a helper changes nothing. -/
+lemma update_helperTape_of_lt (h : r < x) :
+    Function.update (helperTape origin mark l r) x none = helperTape origin mark l r := by
+  funext z
+  grind
+
+/-- Erasing the origin of a helper that marks no other cell leaves it blank. -/
+lemma update_helperTape_zero :
+    Function.update (helperTape origin mark 0 0) 0 none = fun _ => none := by
+  funext z
+  grind
 
 /-- The invariant of tracking, for one work tape `tape` with its head at `x`, whose helper marks
 the cells `l, …, r`. -/
@@ -152,7 +174,7 @@ lemma step_track (hstep : tm.Step c c') (hc : ∀ i, c.workTapePos i ∈ S i)
       ∀ i, Marked (S i) (c'.workTapes i) (c'.workTapePos i) (l' i) (r' i) := by
   obtain hq | ⟨q, hq⟩ := c.state.eq_none_or_eq_some
   · obtain rfl := (MultiTapeNTM.step_of_halt hq).mp hstep
-    exact ⟨l, r, (MultiTapeNTM.step_of_halt (c := ⟨c'.state, _, _, _, _⟩) hq).mpr rfl, hmarked⟩
+    exact ⟨l, r, by simp [MultiTapeNTM.Step, hq], hmarked⟩
   · have hs := hstep
     simp only [MultiTapeNTM.Step, hq] at hs
     obtain ⟨a, ha, rfl⟩ := hs
@@ -186,7 +208,7 @@ lemma exists_runPath_track (p : tm.RunPath input) (hp : p.head = tm.initCfg inpu
   induction p using RelSeries.inductionOn' with
   | singleton c =>
     obtain rfl : c = tm.initCfg input := hp
-    have h0 i : (0 : ℤ) ∈ S i := by simpa using hS _ ⟨0, rfl⟩ i
+    have h0 i : (0 : ℤ) ∈ S i := hS (tm.initCfg input) ⟨0, rfl⟩ i
     exact ⟨.singleton _ _, fun _ => 0, fun _ => 0, rfl, rfl, rfl,
       fun i => ⟨le_rfl, le_rfl, by simp, by simp, by simpa using h0 i, by simp⟩,
       fun _ ⟨_, hc⟩ => hc ▸ forall_append_mem_append.mpr h0⟩
@@ -229,6 +251,9 @@ lemma exists_runPath_seq_mem {k : ℕ} {State₀ State₁ : Type*} {tm₀ : Mult
 
 end Tidy
 
+attribute [local grind =] Tidy.helperTape Function.update_apply SignType.coe_one
+  SignType.coe_neg_one Finset.mem_uIcc
+
 open Tidy in
 /-- **Every computation can be made tidy.** If `tm` computes `output` from `input` in time `t` and
 space `s`, then `tidy tm origin mark` computes it tidily in time `2 * t + 3 * s + 9` and space
@@ -251,6 +276,9 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
   -- marking the cells under the heads extends the marked cells to `l i, …, r i`
   set l : Fin k → ℤ := fun i => min (l' i) (x i)
   set r : Fin k → ℤ := fun i => max (r' i) (x i)
+  have hmark i : Function.update (helperTape origin mark (l' i) (r' i)) (x i)
+      (some ((helperTape origin mark (l' i) (r' i) (x i)).getD mark)) =
+      helperTape origin mark (l i) (r i) := (hmarked i).update_helperTape
   have hlr i : Marked (p.visitedByTapeHead i) (p.last.workTapes i) (x i) (l i) (r i) :=
     (hmarked i).step (hV _ p.last_mem i) (fun _ _ => rfl) (by simp)
   have h0 i : l i ≤ 0 ∧ 0 ≤ r i := ⟨(hlr i).le_zero, (hlr i).zero_le⟩
@@ -263,58 +291,76 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
   have hblank i := (hlr i).blank
   -- every head of every phase stays in `S i`, two cells more than `tm` visits
   set S : Fin k → Finset ℤ := fun i => insert (l i - 1) (insert (r i + 1) (p.visitedByTapeHead i))
+  have hcard i : (S i).card ≤ p.spaceUsedByTape i + 2 :=
+    (Finset.card_insert_le _ _).trans (Nat.succ_le_succ (Finset.card_insert_le _ _))
   have hVS i : p.visitedByTapeHead i ⊆ S i :=
     (Finset.subset_insert _ _).trans (Finset.subset_insert _ _)
   have hS i z (hz : l i - 1 ≤ z ∧ z ≤ r i + 1) : z ∈ S i := by
     have := (hlr i).subset
     grind
   have hS0 i : (0 : ℤ) ∈ S i := hS i 0 (by have := h0 i; lia)
+  have hxS i : x i ∈ S i := hVS i (hV _ p.last_mem i)
+  clear_value l r S
+  clear hmarked hlr
   -- the phases before rewinding the input, joined
   -- 1. write the origin
-  have hq := exists_runPath_markAndMove (input := input) (ip := 1) (tapes := fun _ _ => none)
-    (helpers' := fun _ => helperTape origin mark 0 0) (heads' := fun _ => 0) (out := [])
-    (some origin) 0 (fun _ => by funext z; grind) (fun _ => by simp) hS0 hS0
+  have hq := exists_runPath_markAndMove (input := input) (ip := 1) (out := [])
+    (tapes := fun _ _ => none) (helpers := fun _ _ => none) (heads := fun _ => 0)
+    (helpers' := fun _ => helperTape origin mark 0 0) (heads' := fun _ => 0) (some origin) 0
+    (fun _ => update_none_zero) (fun _ => by simp) hS0 hS0
   -- 2. run `tm`, marking the cells the heads leave
   have hq := exists_runPath_seq_mem (tm₁ := track tm mark) hq rfl ⟨pt, hth, htl, htlen.le,
     fun c hc j => (show Fin.append _ _ j ⊆ Fin.append S S j by
       cases j using Fin.addCases <;> simpa using hVS _) (htS c hc j)⟩
   -- 3. mark the cells the heads have stopped on
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_markAndMove
-    (ip := p.last.inputPos) (out := p.last.output) (heads' := x) (some mark) 0
-    (fun i => (hmarked i).update_helperTape) (fun _ => by simp)
-    (fun i => hVS i (hV _ p.last_mem i)) fun i => hVS i (hV _ p.last_mem i))
+    (ip := p.last.inputPos) (out := p.last.output) (tapes := p.last.workTapes)
+    (helpers := fun i => helperTape origin mark (l' i) (r' i)) (heads := x)
+    (helpers' := fun i => helperTape origin mark (l i) (r i)) (heads' := x) (some mark) 0
+    hmark (fun _ => by simp) hxS hxS)
   -- 4. move right over the marked cells, to `r i + 1`
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkOver
-    (ip := p.last.inputPos) (out := p.last.output) (tapes' := p.last.workTapes)
-    (helpers' := fun i => helperTape origin mark (l i) (r i)) (heads' := fun i => r i + 1)
-    (n := s) (by decide) (fun i => by have := hn i; have := hx i; grind)
-    (fun i z hz => by have := hx i; grind) (fun _ _ => by simp) (fun _ _ => by grind)
-    fun i z hz => hS i z (by have := hx i; grind))
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkOver_none
+    (ip := p.last.inputPos) (out := p.last.output) (tapes := p.last.workTapes)
+    (helpers := fun i => helperTape origin mark (l i) (r i)) (heads := x)
+    (heads' := fun i => r i + 1) (d := 1) (marked := true) (n := s) (by decide)
+    (fun i => by have := hn i; have := hx i; simp only [SignType.coe_one]; lia)
+    (fun i z hz => by have := hx i; rw [Finset.mem_uIcc] at hz; rw [isSome_helperTape]; lia)
+    fun i z hz => hS i z (by have := hx i; rw [Finset.mem_uIcc] at hz; lia))
   -- 5. step back onto `r i`
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_markAndMove
     (ip := p.last.inputPos) (out := p.last.output) (tapes := p.last.workTapes)
+    (helpers := fun i => helperTape origin mark (l i) (r i)) (heads := fun i => r i + 1)
     (helpers' := fun i => helperTape origin mark (l i) (r i)) (heads' := r) none (-1)
-    (fun _ => by funext z; grind) (fun _ => by simp)
+    (fun _ => update_helperTape_of_lt (by lia)) (fun _ => by simp)
     (fun i => hS i _ (by have := h0 i; lia)) fun i => hS i _ (by have := h0 i; lia))
   -- 6. move left over the marked cells, to `l i - 1`, erasing the work tape and the marks
   have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkOver
-    (ip := p.last.inputPos) (out := p.last.output) (tapes' := fun _ _ => none)
-    (helpers' := fun _ => helperTape origin mark 0 0) (heads' := fun i => l i - 1)
-    (n := s) (by decide) (fun i => by have := hn i; grind)
-    (fun i z hz => by have := h0 i; grind) (fun i z => by have := hblank i z; grind)
-    (fun i z => by have := h0 i; grind) fun i z hz => hS i z (by have := h0 i; grind))
+    (ip := p.last.inputPos) (out := p.last.output) (tapes := p.last.workTapes)
+    (helpers := fun i => helperTape origin mark (l i) (r i)) (heads := r)
+    (tapes' := fun _ _ => none) (helpers' := fun _ => helperTape origin mark 0 0)
+    (heads' := fun i => l i - 1) (d := -1) (marked := true) (erase := some mark) (n := s)
+    (by decide) (fun i => by have := hn i; have := h0 i; simp only [SignType.coe_neg_one]; lia)
+    (fun i z hz => by have := h0 i; rw [Finset.mem_uIcc] at hz; rw [isSome_helperTape]; lia)
+    (fun i z => by have := hblank i z; grind) (fun i z => by have := h0 i; grind)
+    fun i z hz => hS i z (by have := h0 i; rw [Finset.mem_uIcc] at hz; lia))
   -- 7. move right over the blank cells, back to the origin
-  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkOver
-    (ip := p.last.inputPos) (out := p.last.output) (tapes' := fun _ _ => none)
-    (helpers' := fun _ => helperTape origin mark 0 0) (heads' := fun _ => 0)
-    (n := s) (by decide) (fun i => by have := hn i; have := h0 i; grind)
-    (fun i z hz => by have := h0 i; grind) (fun _ _ => by simp) (fun _ _ => by grind)
-    fun i z hz => hS i z (by have := h0 i; grind))
+  have hq := exists_runPath_seq_mem hq rfl (exists_runPath_walkOver_none
+    (ip := p.last.inputPos) (out := p.last.output) (tapes := fun _ _ => none)
+    (helpers := fun _ => helperTape origin mark 0 0) (heads := fun i => l i - 1)
+    (heads' := fun _ => 0) (d := 1) (marked := false) (n := s) (by decide)
+    (fun i => by have := hn i; have := h0 i; simp only [SignType.coe_one]; lia)
+    (fun i z hz => by
+      have := h0 i
+      rw [Finset.mem_uIcc] at hz
+      rw [Bool.eq_false_iff, Ne, isSome_helperTape]
+      lia)
+    fun i z hz => hS i z (by have := h0 i; rw [Finset.mem_uIcc] at hz; lia))
   -- 8. erase the origin
   obtain ⟨q, hqh, hql, hqt, hqS⟩ := exists_runPath_seq_mem hq rfl
     (exists_runPath_markAndMove (ip := p.last.inputPos) (out := p.last.output)
-      (tapes := fun _ _ => none) (helpers' := fun _ _ => none) (heads' := fun _ => 0) none 0
-      (fun _ => by funext z; grind) (fun _ => by simp) hS0 hS0)
+      (tapes := fun _ _ => none) (helpers := fun _ => helperTape origin mark 0 0)
+      (heads := fun _ => 0) (helpers' := fun _ _ => none) (heads' := fun _ => 0) none 0
+      (fun _ => update_helperTape_zero) (fun _ => by simp) hS0 hS0)
   -- rewinding the input: its head moved at most `t` cells
   obtain ⟨pr, hrh, hrl, hrt, hrs⟩ := exists_runPath_rewindInput q.last
   obtain ⟨Q, hQh, hQl, hQt, hQs, -⟩ := exists_runPath_seq (p₀ := q) (p₁ := pr)
@@ -332,7 +378,7 @@ public theorem ComputesInTimeAndSpace.computesTidily_tidy [DecidableEq Symbol]
     _ = 2 * ∑ i, (S i).card + 2 * k := by rw [Fin.sum_univ_add]; simp [two_mul]
     _ ≤ 2 * ∑ i, (p.spaceUsedByTape i + 2) + 2 * k := by
       gcongr with i
-      exact (Finset.card_insert_le _ _).trans (Nat.succ_le_succ (Finset.card_insert_le _ _))
+      exact hcard i
     _ = 2 * (p.space + 2 * k) + 2 * k := by
       simp [Finset.sum_add_distrib, MultiTapeNTM.RunPath.space, mul_comm]
     _ ≤ 8 * s := by have := h.2.2.numTapes_le; lia
