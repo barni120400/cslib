@@ -156,10 +156,6 @@ theorem runsWithin_track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol
         · rw [step_of_state hq]
           exact workTapePos_apply_le ..
       · intro z hz
-        have := (hinv i).1.left_le_head
-        have := (hinv i).1.head_le_right
-        have := (hinv i).2
-        have := hlast i
-        grind
+        grind [(hinv i).1.left_le_head, (hinv i).1.head_le_right, (hinv i).2, hlast i]
 
 end Turing.MultiTapeTM
