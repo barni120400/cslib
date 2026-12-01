@@ -23,6 +23,10 @@ positions visited by each work-tape head along the path and sums over the tapes.
 `MultiTapeNTM.RunPath.space_map_le` bounds the space of a run path mapped by `RunPath.map` through
 the head positions of the original path.
 
+`MultiTapeNTM.RunsWithin` says that a machine has a run path between two configurations with a
+bound on its steps and on the cells its heads visit. Such runs compose by
+`MultiTapeNTM.RunsWithin.trans`.
+
 ## Design
 
 The input tape is read-only with bounded head movement, and the output tape is write-only, so we

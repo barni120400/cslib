@@ -26,6 +26,7 @@ second.
 * `Turing.MultiTapeTM.seq`: the composed machine.
 * `Turing.MultiTapeTM.exists_runPath_seq`: run paths compose, and the composed path visits only
   cells that the two paths visit.
+* `Turing.MultiTapeTM.runsWithin_seq`: runs within given cells compose, their step bounds adding.
 * `Turing.MultiTapeTM.transformsTapes_seq`: transformations compose, bounds adding.
 -/
 
