@@ -95,7 +95,7 @@ private theorem runsWithin_withHelpers (tm : MultiTapeTM k Symbol State) (mark o
         p.length ∧
       ∀ i, Function.update (helpers i) (p.last.workTapePos i)
         (some ((helpers i (p.last.workTapePos i)).getD mark)) =
-          markedTape mark origin (RunPath.visitedByTapeHead p i) := by
+          markedTape mark origin (p.visitedByTapeHead i) := by
   induction p using RelSeries.inductionOn' with
   | singleton c =>
     exact ⟨_, .refl (Cfg.workTapePos_withHelpers_mem (hS c ⟨0, rfl⟩) _), fun i => by
@@ -131,13 +131,11 @@ tape `i` visits on the path. -/
 theorem runsWithin_track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol)
     {p : tm.RunPath input} (hhead : p.head = tm.initCfg input) (hlast : p.last.Halted) :
     (track tm mark origin).RunsWithin
-      (Fin.append (RunPath.visitedByTapeHead p) (RunPath.visitedByTapeHead p))
-      ((track tm mark origin).initCfg input)
-      ((p.last.withHelpers fun i =>
-        markedTape mark origin (RunPath.visitedByTapeHead p i)).withState none)
+      (Fin.append p.visitedByTapeHead p.visitedByTapeHead) ((track tm mark origin).initCfg input)
+      ((p.last.withHelpers fun i => markedTape mark origin (p.visitedByTapeHead i)).withState none)
       (p.length + 2) := by
-  have hS : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ RunPath.visitedByTapeHead p i := fun c hc i =>
-    (RunPath.mem_visitedByTapeHead p).mpr ⟨c, hc, rfl⟩
+  have hS : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ p.visitedByTapeHead i := fun c hc i =>
+    p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩
   obtain ⟨helpers, hrun, hhelpers⟩ := runsWithin_withHelpers tm mark origin p hS
   rw [hhead, markedTape_empty] at hrun
   have h₀ := runsWithin_markHeads (some origin) (tm.initCfg input) (fun _ _ => none)
