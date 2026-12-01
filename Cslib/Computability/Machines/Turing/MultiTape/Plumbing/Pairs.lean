@@ -75,9 +75,10 @@ lemma step_markAndMove :
           Function.update (helpers i) (heads i) (s.map (helpers i (heads i)).getD),
         Fin.append (fun i => heads i + d) fun i => heads i + d, out⟩ := by
   rw [step_of_state rfl]
-  refine Cfg.ext rfl (by simp [markAndMove, Action.apply]) (funext fun j => ?_)
-    (funext fun j => ?_) (by simp [markAndMove, Action.apply]) <;>
-    cases j using Fin.addCases <;> simp [markAndMove, Action.apply, Cfg.workTapeSymbols]
+  simp only [markAndMove, tr_ofTr]
+  refine Cfg.ext rfl (by simp [Action.apply]) (funext fun j => ?_) (funext fun j => ?_)
+    (by simp [Action.apply]) <;>
+    cases j using Fin.addCases <;> simp [Action.apply, Cfg.workTapeSymbols]
 
 /-- **The run of `markAndMove`.** In one step, the helper cell under each head gets `s`, unless it
 holds a symbol and `s` is one, and every pair moves by `d`. The tapes `helpers'` and the positions
@@ -92,7 +93,8 @@ theorem exists_runPath_markAndMove (s : Option Symbol) (d : SignType)
       p.length ≤ 1 ∧ ∀ c ∈ p, ∀ j, c.workTapePos j ∈ Fin.append S S j := by
   obtain rfl : helpers' = _ := funext fun i => (hhelpers i).symm
   obtain rfl : heads' = _ := funext fun i => (hheads i).symm
-  refine ⟨(RelSeries.singleton _ _).snoc _
+  refine ⟨(RelSeries.singleton _
+      ⟨some (), ip, Fin.append tapes helpers, Fin.append heads heads, out⟩).snoc _
     (show ((RelSeries.singleton _ _).last, _) ∈ _ from step_iff.mpr step_markAndMove),
     by simp, by simp, by simp, fun _ hc => ?_⟩
   rcases RelSeries.mem_snoc.mp hc with ⟨_, rfl⟩ | rfl
@@ -113,13 +115,14 @@ lemma step_walkOver [DecidableEq Symbol] :
           fun i => if (helpers i (heads i)).isSome = marked then heads i + d else heads i,
         out⟩ := by
   rw [step_of_state rfl]
-  refine Cfg.ext (by simp [walkOver]) (by simp [walkOver, Action.apply]) (funext fun j => ?_)
-    (funext fun j => ?_) (by simp [walkOver, Action.apply]) <;>
+  simp only [walkOver, tr_ofTr]
+  refine Cfg.ext (by simp [Action.apply, Cfg.workTapeSymbols]) (by simp [Action.apply])
+    (funext fun j => ?_) (funext fun j => ?_) (by simp [Action.apply]) <;>
     cases j using Fin.addCases with
     | _ i =>
       by_cases h : (helpers i (heads i)).isSome = marked <;>
         by_cases h' : helpers i (heads i) = erase <;>
-        cases erase <;> simp_all [walkOver, Action.apply, Cfg.workTapeSymbols]
+        cases erase <;> simp_all [Action.apply, Cfg.workTapeSymbols]
 
 /-- **The run of `walkOver`.** Let `heads' i` be the first cell in direction `d` from `heads i`
 whose helper cell is not of the kind walked over, at most `n` cells away. Then `walkOver` moves
@@ -160,13 +163,14 @@ theorem exists_runPath_walkOver [DecidableEq Symbol] (hd : d ≠ 0)
         p.last = ⟨none, ip, Fin.append tapes' helpers', Fin.append heads' heads', out⟩ ∧
         p.length ≤ 1 ∧ ∀ c ∈ p, ∀ j, c.workTapePos j ∈ Fin.append S S j := by
     obtain rfl : heads = heads' := funext hall
-    obtain rfl : tapes' = tapes := funext fun i => funext fun z => by simp [htapes]
-    obtain rfl : helpers' = helpers := funext fun i => funext fun z => by simp [hhelpers]
+    obtain rfl : tapes = tapes' := funext fun i => funext fun z => by simp [htapes]
+    obtain rfl : helpers = helpers' := funext fun i => funext fun z => by simp [hhelpers]
     have hstop i : ¬(helpers i (heads i)).isSome = marked := by
       simpa using hcells i _ Finset.left_mem_uIcc
     have hmem : ∀ j, Fin.append heads heads j ∈ Fin.append S S j :=
       forall_append_mem_append.mpr fun i => hS i Finset.left_mem_uIcc
-    refine ⟨(RelSeries.singleton _ _).snoc _
+    refine ⟨(RelSeries.singleton _
+        ⟨some (), ip, Fin.append tapes helpers, Fin.append heads heads, out⟩).snoc _
       (show ((RelSeries.singleton _ _).last, _) ∈ _ from step_iff.mpr step_walkOver),
       by simp, by simp [hstop], by simp, fun _ hc => ?_⟩
     rcases RelSeries.mem_snoc.mp hc with ⟨_, rfl⟩ | rfl
@@ -187,7 +191,6 @@ theorem exists_runPath_walkOver [DecidableEq Symbol] (hd : d ≠ 0)
       (helpers := fun i => if heads i ≠ heads' i ∧ helpers i (heads i) = erase then
         Function.update (helpers i) (heads i) none else helpers i)
       (heads := fun i => if heads i ≠ heads' i then heads i + e else heads i)
-      (fun i => by have := hdist i; rcases he with rfl | rfl <;> grind)
       (fun i z hz => by
         have := hcells i z; have := hdist i
         rcases he with rfl | rfl <;> grind [Finset.mem_uIcc, Function.update_apply])
@@ -202,13 +205,15 @@ theorem exists_runPath_walkOver [DecidableEq Symbol] (hd : d ≠ 0)
       (fun i z hz => hS i (by
         have := hdist i
         rcases he with rfl | rfl <;> grind [Finset.mem_uIcc]))
+      (fun i => by have := hdist i; rcases he with rfl | rfl <;> grind)
     have hgo i : (helpers i (heads i)).isSome = marked ↔ heads i ≠ heads' i :=
       hcells i _ Finset.left_mem_uIcc
     have hstep : (walkOver d marked erase).Step
         ⟨some (), ip, Fin.append tapes helpers, Fin.append heads heads, out⟩ p.head := by
       rw [hh, step_iff, step_walkOver]
       simp [hgo, hall, hde]
-    refine ⟨p.cons _ hstep, rfl, by simpa using hl, by simpa using hlen, fun c hc => ?_⟩
+    refine ⟨p.cons ⟨some (), ip, Fin.append tapes helpers, Fin.append heads heads, out⟩ hstep, rfl,
+      by simpa using hl, by simpa using hlen, fun c hc => ?_⟩
     rw [← RelSeries.mem_toList, RelSeries.toList_cons, List.mem_cons, RelSeries.mem_toList] at hc
     rcases hc with rfl | hc
     exacts [forall_append_mem_append.mpr fun i => hS i Finset.left_mem_uIcc, hp c hc]
