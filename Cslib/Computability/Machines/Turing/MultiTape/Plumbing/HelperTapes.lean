@@ -65,6 +65,12 @@ lemma Cfg.workTapeSymbols_withHelpers : (c.withHelpers helpers).workTapeSymbols 
   funext l
   cases l using Fin.addCases <;> simp [Cfg.workTapeSymbols]
 
+/-- If the heads of `c` are in the cells `S`, then with helper tapes the heads of both the work
+tapes and the helper tapes are in them. -/
+lemma Cfg.workTapePos_withHelpers_mem {S : Fin k → Finset ℤ} (hc : ∀ i, c.workTapePos i ∈ S i)
+    (j : Fin (k + k)) : (c.withHelpers helpers).workTapePos j ∈ Fin.append S S j := by
+  cases j using Fin.addCases <;> simp [hc]
+
 /-- An action with helper tapes acts on a configuration with helper tapes as the action acts on the
 configuration, and it writes on the helper cells under the heads. -/
 lemma Action.apply_withHelpers (a : Action k Symbol State) (write : Fin k → Option (Option Symbol))
