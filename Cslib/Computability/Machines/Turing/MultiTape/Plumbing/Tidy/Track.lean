@@ -62,61 +62,69 @@ theorem step_withHelpers (tm : MultiTapeTM k Symbol State) (mark : Symbol)
     {c : Cfg k Symbol State input} {q : State} (hq : c.state = some q)
     (helpers : Fin k → ℤ → Option Symbol) :
     (tm.withHelpers mark).step (c.withHelpers helpers) = (tm.step c).withHelpers fun i =>
-      Function.update (helpers i) (c.workTapePos i)
-        (some ((helpers i (c.workTapePos i)).getD mark)) := by
+      markCell (some mark) (helpers i) (c.workTapePos i) := by
   rw [withHelpers, step_adapt (cfg := c.withHelpers helpers) hq, step_of_state hq]
-  simp [Cfg.workTapeSymbols_withHelpers, Action.apply_withHelpers, Function.comp_def]
+  simp [Cfg.workTapeSymbols_withHelpers, Action.apply_withHelpers, Function.comp_def, markCell]
 
 /-- The helper tape that marks the cells `V`: cell `0` holds `origin`, the other cells of `V` hold
 `mark`, and the remaining cells are blank. -/
 def markedTape (mark origin : Symbol) (V : Finset ℤ) (z : ℤ) : Option Symbol :=
   if z = 0 then some origin else if z ∈ V then some mark else none
 
-/-- The helper tape that marks no cell holds only `origin`. -/
-lemma markedTape_empty (mark origin : Symbol) :
-    markedTape mark origin ∅ = Function.update (fun _ => none) 0 (some origin) := by
+/-- Writing `origin` on cell `0` of a blank tape gives the helper tape that marks no cell. -/
+lemma markCell_origin (mark origin : Symbol) :
+    markCell (some origin) (fun _ => none) 0 = markedTape mark origin ∅ := by
   funext z
-  simp [markedTape, Function.update_apply]
+  simp [markCell, markedTape, Function.update_apply]
 
 /-- Marking a cell of a helper tape adds the cell to the cells it marks. -/
-lemma update_markedTape (mark origin : Symbol) (V : Finset ℤ) (x : ℤ) :
-    Function.update (markedTape mark origin V) x (some ((markedTape mark origin V x).getD mark)) =
-      markedTape mark origin (insert x V) := by
+lemma markCell_markedTape (mark origin : Symbol) (V : Finset ℤ) (x : ℤ) :
+    markCell (some mark) (markedTape mark origin V) x = markedTape mark origin (insert x V) := by
   funext z
+  simp only [markCell, Option.map_some]
   grind [markedTape, Function.update_apply]
 
+variable {tm : MultiTapeTM k Symbol State} {mark origin : Symbol}
+
+/-- `tm.withHelpers mark` follows every step of `tm`, halted or not. If marking the cells under the
+heads gives helper tapes that mark the cells `V`, then after the step it gives helper tapes that
+mark `V` and the cells under the new heads. -/
+private theorem exists_step_withHelpers {c c' : Cfg k Symbol State input} (hstep : tm.Step c c')
+    {helpers : Fin k → ℤ → Option Symbol} {V : Fin k → Finset ℤ}
+    (hhelpers : ∀ i, markCell (some mark) (helpers i) (c.workTapePos i) =
+      markedTape mark origin (V i)) :
+    ∃ helpers', (tm.withHelpers mark).Step (c.withHelpers helpers) (c'.withHelpers helpers') ∧
+      ∀ i, markCell (some mark) (helpers' i) (c'.workTapePos i) =
+        markedTape mark origin (insert (c'.workTapePos i) (V i)) := by
+  rcases c.state.eq_none_or_eq_some with hq | ⟨q, hq⟩
+  · obtain rfl : c' = c := (MultiTapeNTM.step_of_halt hq).mp hstep
+    exact ⟨helpers, (MultiTapeNTM.step_of_halt (c := Cfg.withHelpers _ helpers) hq).mpr rfl,
+      fun i => by
+      rw [← markCell_markedTape, ← hhelpers, markCell_markCell]⟩
+  · obtain rfl : tm.step c = c' := step_iff.mp hstep
+    exact ⟨_, step_iff.mpr (step_withHelpers tm mark hq helpers), fun i => by
+      rw [hhelpers, markCell_markedTape]⟩
+
 /-- `tm.withHelpers mark`, started on helper tapes that hold only `origin`, follows a run path of
-`tm` step by step. Its helper tapes then mark the cells the path visits, once the cells under the
-heads are marked as well. -/
-private theorem runsWithin_withHelpers (tm : MultiTapeTM k Symbol State) (mark origin : Symbol)
-    (p : tm.RunPath input) {S : Fin k → Finset ℤ} (hS : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ S i) :
+`tm` step by step. Marking the cells under the heads then gives helper tapes that mark the cells
+the path visits. -/
+private theorem runsWithin_withHelpers (p : tm.RunPath input) {S : Fin k → Finset ℤ}
+    (hS : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ S i) :
     ∃ helpers, (tm.withHelpers mark).RunsWithin (Fin.append S S)
         (p.head.withHelpers fun _ => markedTape mark origin ∅) (p.last.withHelpers helpers)
         p.length ∧
-      ∀ i, Function.update (helpers i) (p.last.workTapePos i)
-        (some ((helpers i (p.last.workTapePos i)).getD mark)) =
-          markedTape mark origin (p.visitedByTapeHead i) := by
+      ∀ i, markCell (some mark) (helpers i) (p.last.workTapePos i) =
+        markedTape mark origin (p.visitedByTapeHead i) := by
   induction p using RelSeries.inductionOn' with
   | singleton c =>
     exact ⟨_, .refl (Cfg.workTapePos_withHelpers_mem (hS c ⟨0, rfl⟩) _), fun i => by
-      simp [update_markedTape]⟩
+      simp [markCell_markedTape]⟩
   | snoc p c hc ih =>
     obtain ⟨helpers, hrun, hhelpers⟩ := ih fun d hd => hS d (RelSeries.mem_snoc.mpr (.inl hd))
-    have hlast := hS _ (RelSeries.mem_snoc.mpr (.inl p.last_mem))
-    simp only [RelSeries.last_snoc, RelSeries.head_snoc, RunPath.visitedByTapeHead_snoc]
-    rcases p.last.state.eq_none_or_eq_some with hq | ⟨q, hq⟩
-    · -- a halted configuration stays as it is
-      obtain rfl : c = p.last := (MultiTapeNTM.step_of_halt hq).mp hc
-      refine ⟨helpers, hrun.mono (fun _ => subset_rfl) (Nat.le_succ _), fun i => ?_⟩
-      rw [hhelpers, Finset.insert_eq_self.mpr
-        ((RunPath.mem_visitedByTapeHead p).mpr ⟨_, p.last_mem, rfl⟩)]
-    · -- a running configuration takes a step, which marks the cells under the heads
-      obtain rfl : tm.step p.last = c := step_iff.mp hc
-      refine ⟨_, hrun.trans (.single (step_iff.mpr (step_withHelpers tm mark hq helpers))
-        (Cfg.workTapePos_withHelpers_mem hlast _)
-        (Cfg.workTapePos_withHelpers_mem (hS _ (RelSeries.mem_snoc.mpr (.inr rfl))) _)),
-        fun i => ?_⟩
-      rw [hhelpers, update_markedTape]
+    obtain ⟨helpers', hstep, hhelpers'⟩ := exists_step_withHelpers hc hhelpers
+    exact ⟨helpers', by simpa using hrun.tail hstep (Cfg.workTapePos_withHelpers_mem
+      (hS c (RelSeries.mem_snoc.mpr (.inr rfl))) _), by
+      simpa [RunPath.visitedByTapeHead_snoc] using hhelpers'⟩
 
 /-- `tm` with helper tapes that end up marking the cells its heads visit: it writes `origin` on
 cell `0` of every helper tape, runs `tm.withHelpers mark`, and marks the cells the heads end on. -/
@@ -136,13 +144,13 @@ theorem runsWithin_track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol
       (p.length + 2) := by
   have hS : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ p.visitedByTapeHead i := fun c hc i =>
     p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩
-  obtain ⟨helpers, hrun, hhelpers⟩ := runsWithin_withHelpers tm mark origin p hS
-  rw [hhead, markedTape_empty] at hrun
+  obtain ⟨helpers, hrun, hhelpers⟩ := runsWithin_withHelpers (mark := mark) (origin := origin) p hS
+  rw [hhead, ← markCell_origin] at hrun
   have h₀ := runsWithin_markHeads (some origin) (tm.initCfg input) (fun _ _ => none)
     (hhead ▸ hS _ p.head_mem : ∀ i, (tm.initCfg input).workTapePos i ∈ _)
   rw [initCfg, Cfg.init_withHelpers] at h₀
   have h₂ := runsWithin_markHeads (some mark) p.last helpers (hS _ p.last_mem)
-  simp only [Option.map_some, hhelpers] at h₂
+  simp only [hhelpers] at h₂
   exact (runsWithin_seq (runsWithin_seq h₀ rfl hrun) (congrArg (Option.map Sum.inr) hlast) h₂).mono
     (fun _ => subset_rfl) (by lia)
 
