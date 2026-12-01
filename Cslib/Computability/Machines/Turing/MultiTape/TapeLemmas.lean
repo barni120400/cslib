@@ -52,8 +52,7 @@ since the head moves by at most one cell per step. -/
 lemma uIcc_workTapePos_subset_visitedByTapeHead (p : ntm.RunPath input) (i : Fin k) :
     Finset.uIcc (p.head.workTapePos i) (p.last.workTapePos i) ⊆ p.visitedByTapeHead i := by
   induction p using RelSeries.inductionOn' with
-  | singleton c =>
-    simp +instances [visitedByTapeHead, RelSeries.singleton, RelSeries.head, RelSeries.last]
+  | singleton c => simp
   | snoc p c h ih =>
     have hm := abs_le.mp (Step.workTapePos_le h i)
     rw [RelSeries.head_snoc, RelSeries.last_snoc, visitedByTapeHead_snoc]
