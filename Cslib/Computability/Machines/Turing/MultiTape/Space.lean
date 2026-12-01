@@ -180,8 +180,8 @@ lemma refl (hc : ∀ i, c.workTapePos i ∈ S i) : ntm.RunsWithin S c c 0 :=
 /-- A step is a run of one step. -/
 lemma single (h : ntm.Step c c') (hc : ∀ i, c.workTapePos i ∈ S i)
     (hc' : ∀ i, c'.workTapePos i ∈ S i) : ntm.RunsWithin S c c' 1 :=
-  ⟨(RelSeries.singleton _ c).snoc c' h, by simp, by simp, le_rfl, fun _ hd =>
-    (RelSeries.mem_snoc.mp hd).elim (by rintro ⟨_, rfl⟩; exact hc) (· ▸ hc')⟩
+  ⟨(RelSeries.singleton _ c).snoc c' h, RelSeries.head_snoc .., RelSeries.last_snoc .., le_rfl,
+    fun _ hd => (RelSeries.mem_snoc.mp hd).elim (by rintro ⟨_, rfl⟩; exact hc) (· ▸ hc')⟩
 
 /-- Runs compose, and their step bounds add. -/
 lemma trans (h : ntm.RunsWithin S c c' t) (h' : ntm.RunsWithin S c' c'' t') :
