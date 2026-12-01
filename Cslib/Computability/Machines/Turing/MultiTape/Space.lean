@@ -160,6 +160,45 @@ lemma space_map_le (p : ntm.RunPath input) (f : (ntm.stepRel input).Hom (ntm'.st
 
 end RunPath
 
+/-! ### Runs within given cells -/
+
+/-- `ntm.RunsWithin S c c' t`: `ntm` has a run path from `c` to `c'` of at most `t` steps on which
+the head of each work tape `i` stays in the cells `S i`. -/
+def RunsWithin (ntm : MultiTapeNTM k Symbol State) (S : Fin k → Finset ℤ)
+    (c c' : Cfg k Symbol State input) (t : ℕ) : Prop :=
+  ∃ p : ntm.RunPath input, p.head = c ∧ p.last = c' ∧ p.length ≤ t ∧
+    ∀ d ∈ p, ∀ i, d.workTapePos i ∈ S i
+
+namespace RunsWithin
+
+variable {S S' : Fin k → Finset ℤ} {c c' c'' : Cfg k Symbol State input} {t t' : ℕ}
+
+/-- A configuration runs to itself in no steps. -/
+lemma refl (hc : ∀ i, c.workTapePos i ∈ S i) : ntm.RunsWithin S c c 0 :=
+  ⟨.singleton _ c, rfl, rfl, le_rfl, by rintro _ ⟨_, rfl⟩; exact hc⟩
+
+/-- A step is a run of one step. -/
+lemma single (h : ntm.Step c c') (hc : ∀ i, c.workTapePos i ∈ S i)
+    (hc' : ∀ i, c'.workTapePos i ∈ S i) : ntm.RunsWithin S c c' 1 :=
+  ⟨(RelSeries.singleton _ c).snoc c' h, by simp, by simp, le_rfl, fun _ hd =>
+    (RelSeries.mem_snoc.mp hd).elim (by rintro ⟨_, rfl⟩; exact hc) (· ▸ hc')⟩
+
+/-- Runs compose, and their step bounds add. -/
+lemma trans (h : ntm.RunsWithin S c c' t) (h' : ntm.RunsWithin S c' c'' t') :
+    ntm.RunsWithin S c c'' (t + t') := by
+  obtain ⟨p, rfl, rfl, ht, hp⟩ := h
+  obtain ⟨q, hq, rfl, ht', hq'⟩ := h'
+  exact ⟨p.smash q hq.symm, by simp, by simp, by simp; lia, fun d hd =>
+    (RelSeries.mem_or_mem_of_mem_smash hd).elim (hp d) (hq' d)⟩
+
+/-- The cells and the step bound of a run can be enlarged. -/
+lemma mono (h : ntm.RunsWithin S c c' t) (hS : ∀ i, S i ⊆ S' i) (ht : t ≤ t') :
+    ntm.RunsWithin S' c c' t' :=
+  let ⟨p, hhead, hlast, hlen, hp⟩ := h
+  ⟨p, hhead, hlast, hlen.trans ht, fun d hd i => hS i (hp d hd i)⟩
+
+end RunsWithin
+
 /-- The number of positions visited by the head of work tape `i` along a computation path. -/
 def ComputationPath.spaceUsedByTape (p : ntm.ComputationPath input) (i : Fin k) : ℕ :=
   RunPath.spaceUsedByTape p.toRunPath i
