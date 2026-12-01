@@ -131,7 +131,7 @@ theorem runsWithin_track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol
   induction p using RelSeries.inductionOn' with
   | singleton c =>
     obtain rfl : c = tm.initCfg input := hp
-    have h0 := hS _ ⟨0, rfl⟩
+    have h0 : ∀ i, (tm.initCfg input).workTapePos i ∈ S i := hS _ ⟨0, rfl⟩
     exact ⟨fun _ => 0, fun _ => 0, .refl (hmem _ h0 _), fun i =>
       ⟨⟨le_rfl, le_rfl, by simp, by simp, by simp⟩, by simpa using h0 i⟩⟩
   | snoc p c hc ih =>
@@ -152,13 +152,14 @@ theorem runsWithin_track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol
         exact congrArg _ (funext fun i => update_helperTape (hinv i).1)
       · refine (hinv i).1.step (fun z hz => ?_) ?_
         · rw [step_workTapes_of_state hq]
-          split <;> simp [Function.update_of_ne hz, *]
+          split <;> simp [hz]
         · rw [step_of_state hq]
           exact workTapePos_apply_le ..
       · intro z hz
-        have := (hinv i).1
+        have := (hinv i).1.left_le_head
+        have := (hinv i).1.head_le_right
         have := (hinv i).2
         have := hlast i
-        grind [Finset.mem_Icc, Finset.subset_iff]
+        grind
 
 end Turing.MultiTapeTM
