@@ -49,11 +49,11 @@ theorem runsWithin_markAndMove (s : Option Symbol) (d : SignType) (c : Cfg k Sym
       (Cfg.withHelpers ⟨none, c.inputPos, c.workTapes, fun i => c.workTapePos i + d, c.output⟩
         fun i => Function.update (helpers i) (c.workTapePos i)
           (s.map (helpers i (c.workTapePos i)).getD)) 1 := by
-  refine .single (step_iff.mpr ?_) (Cfg.workTapePos_withHelpers_mem hS)
-    (Cfg.workTapePos_withHelpers_mem hS')
-  rw [step_of_state rfl, markAndMove, tr_ofTr]
-  change (Action.withHelpers _ _).apply ((c.withState (some ())).withHelpers helpers) = _
-  rw [Action.apply_withHelpers]
-  refine Cfg.ext rfl ?_ ?_ ?_ ?_ <;> simp [Action.apply, Cfg.workTapeSymbols_withHelpers]
+  refine .single (step_iff.mpr ?_) (Cfg.workTapePos_withHelpers_mem hS helpers)
+    (Cfg.workTapePos_withHelpers_mem (c := ⟨none, _, _, _, _⟩) hS' _)
+  rw [show (c.withHelpers helpers).withState (some ()) = (c.withState (some ())).withHelpers helpers
+    from rfl, step_of_state rfl, markAndMove, tr_ofTr, Cfg.workTapeSymbols_withHelpers,
+    Action.apply_withHelpers]
+  refine Cfg.ext rfl ?_ ?_ ?_ ?_ <;> simp [Action.apply, Cfg.withState]
 
 end Turing.MultiTapeTM
