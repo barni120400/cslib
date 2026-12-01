@@ -72,6 +72,12 @@ lemma Cfg.workTapePos_withHelpers_mem {S : Fin k → Finset ℤ} (hc : ∀ i, c.
     (c.withHelpers helpers).workTapePos j ∈ Fin.append S S j := by
   cases j using Fin.addCases <;> simp [hc]
 
+/-- The initial configuration with blank helper tapes is the initial configuration on `k + k` work
+tapes. -/
+lemma Cfg.init_withHelpers (q₀ : State) (input : List Symbol) :
+    (Cfg.init (k := k) q₀ input).withHelpers (fun _ _ => none) = Cfg.init q₀ input := by
+  refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> cases l using Fin.addCases <;> simp
+
 /-- An action with helper tapes acts on a configuration with helper tapes as the action acts on the
 configuration, and it writes on the helper cells under the heads. -/
 lemma Action.apply_withHelpers (a : Action k Symbol State) (write : Fin k → Option (Option Symbol))
