@@ -26,6 +26,11 @@ variable {α β : Sort*} {m n : ℕ}
 theorem castAdd_ne_natAdd (i : Fin m) (j : Fin n) : castAdd n i ≠ natAdd m j :=
   Fin.ne_of_lt ((castAdd_lt n i).trans_le (Nat.le_add_right m j))
 
+/-- `Fin.append_right` on `Fin (n + n)`, where `simp` rewrites `natAdd n i` to `i.addNat n`. -/
+@[simp]
+theorem append_addNat (a b : Fin n → α) (i : Fin n) : append a b (i.addNat n) = b i := by
+  rw [← natAdd_eq_addNat, append_right]
+
 /-- Post-composition commutes with `Fin.append`. -/
 theorem comp_append (f : α → β) (a : Fin m → α) (b : Fin n → α) :
     f ∘ append a b = append (f ∘ a) (f ∘ b) := by
