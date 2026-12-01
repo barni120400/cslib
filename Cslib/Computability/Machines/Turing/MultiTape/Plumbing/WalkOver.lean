@@ -10,12 +10,12 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Deterministic
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.HelperTapes
 
 /-!
-# A machine that walks over the marked cells of the helper tapes
+# A machine that walks over the marked cells of a helper tape
 
-`walkOver k d marked erase` is a machine on work tapes with helper tapes (see
-`Turing.Cfg.withHelpers`). Every work tape moves together with its helper tape by `d`, for as long
-as the helper cell under the head is marked (`marked = true`) or blank (`marked = false`). The
-machine halts when every head has stopped. It never moves the input head and never outputs.
+`walkOver d marked erase` is a machine on one work tape with its helper tape (see
+`Turing.Cfg.withHelpers`). The two heads move together by `d`, for as long as the helper cell under
+the head is marked (`marked = true`) or blank (`marked = false`), and the machine halts on the first
+cell that is not. It never moves the input head and never outputs.
 
 With `erase = some s` it also cleans the cells it walks over: it blanks the work cell, and the
 helper cell if it holds `s`. A helper cell holding another symbol is kept, so that a cell can stay
@@ -24,7 +24,7 @@ marked while the others are cleaned.
 ## Main results
 
 * `Turing.MultiTapeTM.walkOver`: the machine.
-* `Turing.MultiTapeTM.runsWithin_walkOver`: its run to the cells where the heads stop.
+* `Turing.MultiTapeTM.runsWithin_walkOver`: its run over `n` cells.
 * `Turing.MultiTapeTM.runsWithin_walkOver_none`: its run when it does not erase.
 -/
 
@@ -32,212 +32,157 @@ marked while the others are cleaned.
 
 namespace Turing.MultiTapeTM
 
-variable {k : ℕ} {Symbol State : Type*} {input : List Symbol}
+variable {Symbol : Type*} {input : List Symbol}
 
 open scoped Classical in
-/-- The machine that moves every work tape together with its helper tape by `d`, for as long as the
-helper cell under the head is marked (`marked = true`) or blank (`marked = false`). With
+/-- The machine on a work tape with its helper tape that moves both heads by `d`, for as long as
+the helper cell under the head is marked (`marked = true`) or blank (`marked = false`). With
 `erase = some s` it blanks every work cell it walks over, and the helper cell if it holds `s`. -/
-noncomputable def walkOver (k : ℕ) (d : SignType) (marked : Bool) (erase : Option Symbol := none) :
-    MultiTapeTM (k + k) Symbol Unit :=
+noncomputable def walkOver (d : SignType) (marked : Bool) (erase : Option Symbol := none) :
+    MultiTapeTM (1 + 1) Symbol Unit :=
   ofTr () fun _ _ work =>
-    Action.withHelpers
-      ⟨0, fun i => if (work (Fin.natAdd k i)).isSome = marked then (erase.map fun _ => none, d)
-        else (none, 0), none,
-        if ∃ i, (work (Fin.natAdd k i)).isSome = marked then some () else none⟩
-      fun i => if (work (Fin.natAdd k i)).isSome = marked ∧ work (Fin.natAdd k i) = erase then
-        some none else none
+    if (work (Fin.natAdd 1 0)).isSome = marked then
+      Action.withHelpers ⟨0, fun _ => (erase.map fun _ => none, d), none, some ()⟩ fun _ =>
+        if work (Fin.natAdd 1 0) = erase then some none else none
+    else Action.withHelpers ⟨0, fun _ => (none, 0), none, none⟩ fun _ => none
+
+namespace WalkOver
+
+variable {d : SignType} {marked : Bool} {erase : Option Symbol} {ip : Fin (input.length + 2)}
+  {tape helper : ℤ → Option Symbol} {x : ℤ} {out : List Symbol}
 
 open scoped Classical in
-/-- A step of `walkOver`: the pairs whose helper cell is walked over erase and move, and the machine
-halts if there are none. -/
-private theorem step_walkOver (d : SignType) (marked : Bool) (erase : Option Symbol)
-    (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol) :
-    (walkOver k d marked erase).step ((c.withHelpers helpers).withState (some ())) =
+/-- Walking over a cell: the cell is erased as `erase` says and the heads move by `d`. -/
+lemma step_move (h : (helper x).isSome = marked) :
+    (walkOver d marked erase).step
+        (Cfg.withHelpers ⟨some (), ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper) =
       Cfg.withHelpers
-        ⟨if ∃ i, (helpers i (c.workTapePos i)).isSome = marked then some () else none, c.inputPos,
-          fun i => if (helpers i (c.workTapePos i)).isSome = marked ∧ erase.isSome then
-            Function.update (c.workTapes i) (c.workTapePos i) none else c.workTapes i,
-          fun i => if (helpers i (c.workTapePos i)).isSome = marked then c.workTapePos i + d
-            else c.workTapePos i, c.output⟩
-        fun i => if (helpers i (c.workTapePos i)).isSome = marked ∧
-            helpers i (c.workTapePos i) = erase then
-          Function.update (helpers i) (c.workTapePos i) none else helpers i := by
-  rw [show (c.withHelpers helpers).withState (some ()) = (c.withState (some ())).withHelpers helpers
-    from rfl, step_of_state rfl, walkOver, tr_ofTr, Cfg.workTapeSymbols_withHelpers,
-    Action.apply_withHelpers]
+        ⟨some (), ip, fun _ => if erase.isSome then Function.update tape x none else tape,
+          fun _ => x + d, out⟩
+        fun _ => if helper x = erase then Function.update helper x none else helper := by
+  rw [step_of_state rfl, walkOver, tr_ofTr, Cfg.workTapeSymbols_withHelpers]
+  simp only [Fin.append_right, h, ↓reduceIte, Action.apply_withHelpers]
   congr 1
-  · refine Cfg.ext ?_ ?_ ?_ ?_ ?_
-    · simp [Action.apply, Cfg.withState]
-    · simp [Action.apply, Cfg.withState]
-    · funext i
-      by_cases h : (helpers i (c.workTapePos i)).isSome = marked <;> cases erase <;>
-        simp [Action.apply, Cfg.withState, h]
-    · funext i
-      by_cases h : (helpers i (c.workTapePos i)).isSome = marked <;>
-        simp [Action.apply, Cfg.withState, h]
-    · simp [Action.apply, Cfg.withState]
+  · refine Cfg.ext rfl ?_ ?_ rfl ?_ <;> cases erase <;> simp [Action.apply]
   · funext i
-    simp only [Fin.append_right, Cfg.withState_workTapePos]
     split_ifs <;> rfl
 
-/-- If no helper cell under a head is walked over, `walkOver` halts in one step and leaves the
-configuration as it is. -/
-private theorem runsWithin_walkOver_stopped (d : SignType) (marked : Bool) (erase : Option Symbol)
-    (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol) {S : Fin k → Finset ℤ}
-    (hstop : ∀ i, ¬(helpers i (c.workTapePos i)).isSome = marked)
-    (hS : ∀ i, c.workTapePos i ∈ S i) :
-    (walkOver k d marked erase).RunsWithin (Fin.append S S)
-      ((c.withHelpers helpers).withState (some ()))
-      (Cfg.withHelpers ⟨none, c.inputPos, c.workTapes, c.workTapePos, c.output⟩ helpers) 1 := by
-  have hmem := Cfg.workTapePos_withHelpers_mem hS helpers
-  refine .single (step_iff.mpr ?_) hmem hmem
-  rw [step_walkOver]
-  simp [hstop]
+/-- Halting on a cell that is not walked over: nothing changes. -/
+lemma step_stop (h : (helper x).isSome ≠ marked) :
+    (walkOver d marked erase).step
+        (Cfg.withHelpers ⟨some (), ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper) =
+      Cfg.withHelpers ⟨none, ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper := by
+  rw [step_of_state rfl, walkOver, tr_ofTr, Cfg.workTapeSymbols_withHelpers]
+  simp only [Fin.append_right, h, ↓reduceIte, Action.apply_withHelpers]
+  congr 1
+  refine Cfg.ext rfl ?_ ?_ ?_ ?_ <;> simp [Action.apply]
+
+end WalkOver
+
+open WalkOver
 
 open scoped Classical in
-/-- **The run of `walkOver`.** Let `heads' i` be the cell where pair `i` stops: it lies in direction
-`d` from the head, at most `N` cells away, the cells before it are walked over and it is not. Then
-the machine halts within `N + 1` steps with the heads on `heads'`. The tapes `tapes'` and `helpers'`
-it leaves are the tapes it started on, with the cells it walked over erased as `erase` says. -/
+/-- **The run of `walkOver`.** If the `n` cells from the head in direction `d` are walked over and
+the next one is not, the machine halts after `n + 1` steps with the heads on that cell. It has
+erased the `n` cells as `erase` says, and has changed nothing else. -/
 theorem runsWithin_walkOver (d : SignType) (marked : Bool) (erase : Option Symbol)
-    (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol)
-    {heads' : Fin k → ℤ} {tapes' helpers' : Fin k → ℤ → Option Symbol} {N : ℕ}
-    {S : Fin k → Finset ℤ}
-    (hdist : ∀ i, ∃ n : ℕ, n ≤ N ∧ heads' i = c.workTapePos i + d * n)
-    (hcells : ∀ i, ∀ z ∈ Finset.uIcc (c.workTapePos i) (heads' i),
-      ((helpers i z).isSome = marked ↔ z ≠ heads' i))
-    (htapes : ∀ i z, tapes' i z =
-      if z ∈ Finset.uIcc (c.workTapePos i) (heads' i) ∧ z ≠ heads' i ∧ erase.isSome then none
-      else c.workTapes i z)
-    (hhelpers : ∀ i z, helpers' i z =
-      if z ∈ Finset.uIcc (c.workTapePos i) (heads' i) ∧ z ≠ heads' i ∧ helpers i z = erase then none
-      else helpers i z)
-    (hS : ∀ i, Finset.uIcc (c.workTapePos i) (heads' i) ⊆ S i) :
-    (walkOver k d marked erase).RunsWithin (Fin.append S S)
-      ((c.withHelpers helpers).withState (some ()))
-      (Cfg.withHelpers ⟨none, c.inputPos, tapes', heads', c.output⟩ helpers') (N + 1) := by
-  -- if every head is on its last cell, the machine halts and nothing is erased
-  have hstopped (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol)
-      (hcells : ∀ i, ∀ z ∈ Finset.uIcc (c.workTapePos i) (heads' i),
-        ((helpers i z).isSome = marked ↔ z ≠ heads' i))
-      (htapes : ∀ i z, tapes' i z =
-        if z ∈ Finset.uIcc (c.workTapePos i) (heads' i) ∧ z ≠ heads' i ∧ erase.isSome then none
-        else c.workTapes i z)
-      (hhelpers : ∀ i z, helpers' i z =
-        if z ∈ Finset.uIcc (c.workTapePos i) (heads' i) ∧ z ≠ heads' i ∧ helpers i z = erase then
-          none
-        else helpers i z)
-      (hS : ∀ i, Finset.uIcc (c.workTapePos i) (heads' i) ⊆ S i)
-      (h : ∀ i, heads' i = c.workTapePos i) :
-      (walkOver k d marked erase).RunsWithin (Fin.append S S)
-        ((c.withHelpers helpers).withState (some ()))
-        (Cfg.withHelpers ⟨none, c.inputPos, tapes', heads', c.output⟩ helpers') 1 := by
-    obtain rfl : heads' = c.workTapePos := funext h
-    obtain rfl : tapes' = c.workTapes := funext₂ fun i z => by
-      rw [htapes, ite_eq_right_iff]
-      exact fun hz => absurd (by simpa using hz.1) hz.2.1
-    obtain rfl : helpers' = helpers := funext₂ fun i z => by
-      rw [hhelpers, ite_eq_right_iff]
-      exact fun hz => absurd (by simpa using hz.1) hz.2.1
-    exact runsWithin_walkOver_stopped d marked erase c _
-      (fun i hi => (hcells i _ Finset.left_mem_uIcc).mp hi rfl) fun i => hS i Finset.left_mem_uIcc
-  induction N generalizing c helpers with
+    (ip : Fin (input.length + 2)) (tape helper : ℤ → Option Symbol) (x : ℤ) (out : List Symbol)
+    (n : ℕ) {S : Finset ℤ} (hwalk : ∀ j < n, (helper (x + d * j)).isSome = marked)
+    (hstop : (helper (x + d * n)).isSome ≠ marked) (hS : ∀ j ≤ n, x + d * j ∈ S) :
+    (walkOver d marked erase).RunsWithin (Fin.append (fun _ => S) fun _ => S)
+      (Cfg.withHelpers ⟨some (), ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper)
+      (Cfg.withHelpers
+        ⟨none, ip, fun _ z => if erase.isSome ∧ ∃ j < n, z = x + d * j then none else tape z,
+          fun _ => x + d * n, out⟩
+        fun _ z => if helper z = erase ∧ ∃ j < n, z = x + d * j then none else helper z)
+      (n + 1) := by
+  have hmem (q : Option Unit) (tape helper : ℤ → Option Symbol) {y : ℤ} (hy : y ∈ S) :=
+    Cfg.workTapePos_withHelpers_mem (S := fun _ => S)
+      (c := (⟨q, ip, fun _ => tape, fun _ => y, out⟩ : Cfg 1 Symbol Unit input)) (fun _ => hy)
+      fun _ => helper
+  induction n generalizing tape helper x with
   | zero =>
-    refine hstopped c helpers hcells htapes hhelpers hS fun i => ?_
-    obtain ⟨n, hn, h⟩ := hdist i
-    simpa [Nat.le_zero.mp hn] using h
-  | succ N ih =>
-    by_cases hex : ∃ i, c.workTapePos i ≠ heads' i
-    swap
-    · exact (hstopped c helpers hcells htapes hhelpers hS fun i =>
-        (not_not.mp fun hi => hex ⟨i, hi⟩).symm).mono (fun _ => subset_rfl) (by lia)
-    have hgo (i : Fin k) : (helpers i (c.workTapePos i)).isSome = marked ↔
-        c.workTapePos i ≠ heads' i := hcells i _ Finset.left_mem_uIcc
-    -- a pair that moves has at most `N` further cells to walk, in direction `d`
-    have hmove (i : Fin k) (hi : c.workTapePos i ≠ heads' i) : ((d : ℤ) = 1 ∨ (d : ℤ) = -1) ∧
-        ∃ m : ℕ, m ≤ N ∧ heads' i = c.workTapePos i + d + d * m := by
-      obtain ⟨n, hn, h⟩ := hdist i
-      obtain _ | m := n
-      · exact absurd (by simpa using h.symm) hi
-      · refine ⟨?_, m, by lia, by rw [h]; push_cast; grind⟩
-        rcases d with _ | _ | _
-        · exact absurd (by simpa using h.symm) hi
-        · exact .inr (by simp)
-        · exact .inl (by simp)
-    -- the cells it still has to walk are those of the walk, without the cell it leaves
-    have hcell (i : Fin k) (hi : c.workTapePos i ≠ heads' i) (z : ℤ) :
-        z ∈ Finset.uIcc (c.workTapePos i + d) (heads' i) ↔
-          z ∈ Finset.uIcc (c.workTapePos i) (heads' i) ∧ z ≠ c.workTapePos i := by
-      obtain ⟨hd, m, -, h⟩ := hmove i hi
-      simp only [Finset.mem_uIcc]
-      rcases hd with hd | hd <;> rw [hd] at h ⊢ <;> omega
-    -- the configuration after one step
-    let c₁ : Cfg k Symbol State input :=
-      ⟨c.state, c.inputPos,
-        fun i => if c.workTapePos i ≠ heads' i ∧ erase.isSome then
-          Function.update (c.workTapes i) (c.workTapePos i) none else c.workTapes i,
-        fun i => if c.workTapePos i ≠ heads' i then c.workTapePos i + d else c.workTapePos i,
-        c.output⟩
-    let helpers₁ : Fin k → ℤ → Option Symbol := fun i =>
-      if c.workTapePos i ≠ heads' i ∧ helpers i (c.workTapePos i) = erase then
-        Function.update (helpers i) (c.workTapePos i) none else helpers i
-    have hstep : (walkOver k d marked erase).step ((c.withHelpers helpers).withState (some ())) =
-        (c₁.withHelpers helpers₁).withState (some ()) := by
-      rw [step_walkOver]
-      simp only [hgo, hex, ↓reduceIte]
-      rfl
-    have hrest := ih c₁ helpers₁ ?_ ?_ ?_ ?_ ?_
-    · exact ((MultiTapeNTM.RunsWithin.single (step_iff.mpr hstep)
-        (Cfg.workTapePos_withHelpers_mem (fun i => hS i Finset.left_mem_uIcc) helpers)
-        (Cfg.workTapePos_withHelpers_mem (c := c₁) (fun i => by
-          by_cases hi : c.workTapePos i = heads' i
-          · simpa [c₁, hi] using hS i Finset.right_mem_uIcc
-          · exact hS i (((hcell i hi _).mp (by simp [c₁, hi])).1)) helpers₁)).trans hrest).mono
-        (fun _ => subset_rfl) (by lia)
-    · intro i
-      by_cases hi : c.workTapePos i = heads' i
-      · exact ⟨0, Nat.zero_le _, by simp [c₁, hi]⟩
-      · obtain ⟨-, m, hm, h⟩ := hmove i hi
-        exact ⟨m, hm, by simpa [c₁, hi] using h⟩
-    · intro i z hz
-      by_cases hi : c.workTapePos i = heads' i
-      · simpa [c₁, helpers₁, hi] using hcells i z (by simpa [c₁, hi] using hz)
-      · obtain ⟨hz, hzx⟩ := (hcell i hi z).mp (by simpa [c₁, hi] using hz)
-        have h : helpers₁ i z = helpers i z := by
-          simp only [helpers₁]
-          split_ifs <;> simp [hzx]
-        rw [h]
-        exact hcells i z hz
-    · intro i z
-      rw [htapes]
-      by_cases hi : c.workTapePos i = heads' i
-      · simp [c₁, hi]
-      · by_cases hzx : z = c.workTapePos i <;> by_cases hE : erase.isSome <;>
-          simp [c₁, hi, hcell i hi z, hzx, hE]
-    · intro i z
-      rw [hhelpers]
-      by_cases hi : c.workTapePos i = heads' i
-      · simp [c₁, helpers₁, hi]
-      · by_cases hzx : z = c.workTapePos i <;>
-          by_cases hE : helpers i (c.workTapePos i) = erase <;>
-          simp [c₁, helpers₁, hi, hcell i hi z, hzx, hE]
-    · intro i z hz
-      by_cases hi : c.workTapePos i = heads' i
-      · exact hS i (by simpa [c₁, hi] using hz)
-      · exact hS i ((hcell i hi z).mp (by simpa [c₁, hi] using hz)).1
+    have hx : x ∈ S := by simpa using hS 0 le_rfl
+    simpa using MultiTapeNTM.RunsWithin.single
+      (step_iff.mpr (step_stop (erase := erase) (ip := ip) (tape := tape) (out := out)
+        (by simpa using hstop))) (hmem _ tape helper hx) (hmem _ tape helper hx)
+  | succ n ih =>
+    have h0 : (helper x).isSome = marked := by simpa using hwalk 0 n.succ_pos
+    have hx : x ∈ S := by simpa using hS 0 (Nat.zero_le _)
+    -- the walk has a direction, since the first cell is walked over and the last one is not
+    have hd : (d : ℤ) = 1 ∨ (d : ℤ) = -1 := by
+      rcases d with _ | _ | _
+      · exact absurd h0 (by simpa using hstop)
+      · exact .inr (by simp)
+      · exact .inl (by simp)
+    have hne (j : ℕ) : x + d + d * j ≠ x := by
+      rcases hd with hd | hd <;> rw [hd] <;> omega
+    have hsucc (j : ℕ) : x + d * ((j + 1 : ℕ) : ℤ) = x + d + d * j := by
+      push_cast
+      grind
+    -- the rest of the walk, from the next cell
+    have hrest := ih (if erase.isSome then Function.update tape x none else tape)
+      (if helper x = erase then Function.update helper x none else helper) (x + d)
+      (fun j hj => by
+        have := hwalk (j + 1) (by omega)
+        rw [hsucc] at this
+        split_ifs <;> simpa [Function.update_of_ne (hne j)] using this)
+      (by
+        rw [hsucc] at hstop
+        split_ifs <;> simpa [Function.update_of_ne (hne n)] using hstop)
+      (fun j hj => hsucc j ▸ hS (j + 1) (by omega))
+    have hrun := (MultiTapeNTM.RunsWithin.single (step_iff.mpr (step_move (erase := erase)
+      (ip := ip) (tape := tape) (out := out) h0)) (hmem _ tape helper hx)
+      (hmem _ _ _ (by simpa using hS 1 (by omega)))).trans hrest
+    -- the cells of the walk are the first cell and the cells of the rest of the walk
+    have hcells (z : ℤ) : (∃ j < n + 1, z = x + d * j) ↔ z = x ∨ ∃ j < n, z = x + d + d * j := by
+      rw [Nat.exists_lt_succ_left]
+      simp only [hsucc, Nat.cast_zero, mul_zero, add_zero]
+    have hx' : ¬∃ j < n, x = x + d + d * j := fun ⟨j, _, hj⟩ => hne j hj.symm
+    have htape : (fun z => if erase.isSome ∧ ∃ j < n + 1, z = x + d * j then none else tape z) =
+        fun z => if erase.isSome ∧ ∃ j < n, z = x + d + d * j then none
+          else (if erase.isSome then Function.update tape x none else tape) z := by
+      funext z
+      simp only [hcells]
+      by_cases hE : erase.isSome <;> by_cases hz : z = x
+      · subst hz
+        simp [hE, hx']
+      · simp [hE, hz]
+      · simp [hE]
+      · simp [hE]
+    have hhelper : (fun z => if helper z = erase ∧ ∃ j < n + 1, z = x + d * j then none
+        else helper z) = fun z =>
+          if (if helper x = erase then Function.update helper x none else helper) z = erase ∧
+            ∃ j < n, z = x + d + d * j then none
+          else (if helper x = erase then Function.update helper x none else helper) z := by
+      funext z
+      simp only [hcells]
+      by_cases hH : helper x = erase <;> by_cases hz : z = x
+      · subst hz
+        simp [hH, hx']
+      · simp [hH, hz]
+      · subst hz
+        simp [hH, hx']
+      · simp [hH, hz]
+    rw [htape, hhelper, hsucc n]
+    exact hrun.mono (fun _ => subset_rfl) (by omega)
 
 /-- **The run of `walkOver` without erasing.** As `runsWithin_walkOver`, and the tapes are left as
 they are. -/
-theorem runsWithin_walkOver_none (d : SignType) (marked : Bool) (c : Cfg k Symbol State input)
-    (helpers : Fin k → ℤ → Option Symbol) {heads' : Fin k → ℤ} {N : ℕ} {S : Fin k → Finset ℤ}
-    (hdist : ∀ i, ∃ n : ℕ, n ≤ N ∧ heads' i = c.workTapePos i + d * n)
-    (hcells : ∀ i, ∀ z ∈ Finset.uIcc (c.workTapePos i) (heads' i),
-      ((helpers i z).isSome = marked ↔ z ≠ heads' i))
-    (hS : ∀ i, Finset.uIcc (c.workTapePos i) (heads' i) ⊆ S i) :
-    (walkOver k d marked).RunsWithin (Fin.append S S) ((c.withHelpers helpers).withState (some ()))
-      (Cfg.withHelpers ⟨none, c.inputPos, c.workTapes, heads', c.output⟩ helpers) (N + 1) :=
-  runsWithin_walkOver d marked none c helpers hdist hcells (fun _ _ => by simp)
-    (fun i z => by rw [eq_comm, ite_eq_right_iff]; exact fun h => h.2.2.symm) hS
+theorem runsWithin_walkOver_none (d : SignType) (marked : Bool) (ip : Fin (input.length + 2))
+    (tape helper : ℤ → Option Symbol) (x : ℤ) (out : List Symbol) (n : ℕ) {S : Finset ℤ}
+    (hwalk : ∀ j < n, (helper (x + d * j)).isSome = marked)
+    (hstop : (helper (x + d * n)).isSome ≠ marked) (hS : ∀ j ≤ n, x + d * j ∈ S) :
+    (walkOver d marked).RunsWithin (Fin.append (fun _ => S) fun _ => S)
+      (Cfg.withHelpers ⟨some (), ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper)
+      (Cfg.withHelpers ⟨none, ip, fun _ => tape, fun _ => x + d * n, out⟩ fun _ => helper)
+      (n + 1) := by
+  have h := runsWithin_walkOver d marked none ip tape helper x out n hwalk hstop hS
+  have hhelper : (fun z => if helper z = none ∧ ∃ j < n, z = x + d * j then none else helper z) =
+      helper := funext fun z => by
+    rw [ite_eq_right_iff]
+    exact fun hz => hz.1.symm
+  rw [hhelper] at h
+  simpa using h
 
 end Turing.MultiTapeTM
