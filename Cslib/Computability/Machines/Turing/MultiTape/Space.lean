@@ -115,6 +115,12 @@ lemma visitedByTapeHead_take_subset (p : ntm.RunPath input) (j : Fin (p.length +
   Finset.image_subset_iff.mpr fun n _ =>
     p.mem_visitedByTapeHead.mpr ⟨_, ⟨Fin.castLE j.isLt n, rfl⟩, rfl⟩
 
+/-- A path of one configuration visits the positions of its heads. -/
+@[simp]
+lemma visitedByTapeHead_singleton (c : Cfg k Symbol State input) (i : Fin k) :
+    visitedByTapeHead (RelSeries.singleton (ntm.stepRel input) c) i = {c.workTapePos i} :=
+  rfl
+
 /-- Extending a path by a configuration visits its head positions as well. -/
 lemma visitedByTapeHead_snoc (p : ntm.RunPath input) (c : Cfg k Symbol State input)
     (h : ntm.Step p.last c) (i : Fin k) :
