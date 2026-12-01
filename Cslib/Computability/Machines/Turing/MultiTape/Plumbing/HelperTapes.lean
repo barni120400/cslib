@@ -71,8 +71,8 @@ lemma Action.apply_withHelpers (a : Action k Symbol State) (write : Fin k → Op
     (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol) :
     (a.withHelpers write).apply (c.withHelpers helpers) = (a.apply c).withHelpers fun i =>
       (write i).elim (helpers i) (Function.update (helpers i) (c.workTapePos i)) := by
-  refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> cases l using Fin.addCases <;>
-    simp [Action.apply]
-  cases write _ <;> rfl
+  refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> cases l using Fin.addCases with
+  | left i => simp [Action.apply]
+  | right i => cases h : write i <;> simp [Action.apply, h]
 
 end Turing
