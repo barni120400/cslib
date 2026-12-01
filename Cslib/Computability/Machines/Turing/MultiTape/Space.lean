@@ -187,11 +187,17 @@ variable {S S' : Fin k → Finset ℤ} {c c' c'' : Cfg k Symbol State input} {t 
 lemma refl (hc : ∀ i, c.workTapePos i ∈ S i) : ntm.RunsWithin S c c 0 :=
   ⟨.singleton _ c, rfl, rfl, le_rfl, by rintro _ ⟨_, rfl⟩; exact hc⟩
 
+/-- A run followed by a step is a run of one more step. -/
+lemma tail (h : ntm.RunsWithin S c c' t) (hstep : ntm.Step c' c'')
+    (hc'' : ∀ i, c''.workTapePos i ∈ S i) : ntm.RunsWithin S c c'' (t + 1) := by
+  obtain ⟨p, rfl, rfl, ht, hp⟩ := h
+  exact ⟨p.snoc c'' hstep, RelSeries.head_snoc .., RelSeries.last_snoc .., Nat.succ_le_succ ht,
+    fun d hd => (RelSeries.mem_snoc.mp hd).elim (hp d) (· ▸ hc'')⟩
+
 /-- A step is a run of one step. -/
 lemma single (h : ntm.Step c c') (hc : ∀ i, c.workTapePos i ∈ S i)
     (hc' : ∀ i, c'.workTapePos i ∈ S i) : ntm.RunsWithin S c c' 1 :=
-  ⟨(RelSeries.singleton _ c).snoc c' h, RelSeries.head_snoc .., RelSeries.last_snoc .., le_rfl,
-    fun _ hd => (RelSeries.mem_snoc.mp hd).elim (by rintro ⟨_, rfl⟩; exact hc) (· ▸ hc')⟩
+  (refl hc).tail h hc'
 
 /-- Runs compose, and their step bounds add. -/
 lemma trans (h : ntm.RunsWithin S c c' t) (h' : ntm.RunsWithin S c' c'' t') :
