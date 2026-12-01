@@ -1,0 +1,78 @@
+/-
+Copyright (c) 2026 Aviv Bar Natan. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Aviv Bar Natan
+-/
+
+module
+
+public import Cslib.Computability.Machines.Turing.MultiTape.Configuration
+public import Cslib.Foundations.Data.Fin.Tuple
+
+/-!
+# Helper tapes
+
+A machine with `k + k` work tapes can use the last `k` as *helper tapes* of the first `k`: the head
+of helper tape `i` moves together with the head of work tape `i`, so the helper tape can record
+something about each cell of the work tape, for instance that its head has visited the cell.
+
+Work tape `i` is tape `Fin.castAdd k i` and its helper tape is tape `Fin.natAdd k i`.
+
+## Main definitions
+
+* `Turing.Cfg.withHelpers`: a configuration with a helper tape for each work tape.
+* `Turing.Action.withHelpers`: an action that also writes on the helper tapes and moves their heads
+  with the heads of the work tapes.
+
+## Main results
+
+* `Turing.Action.apply_withHelpers`: such an action acts on such a configuration as the action acts
+  on the configuration, and it writes on the helper cells under the heads.
+-/
+
+@[expose] public section
+
+namespace Turing
+
+variable {k : ℕ} {Symbol State : Type*} {input : List Symbol}
+
+/-- The configuration `c` with a helper tape for each work tape: helper tape `i` holds `helpers i`
+and its head is where the head of work tape `i` is. -/
+@[simps -fullyApplied]
+def Cfg.withHelpers (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol) :
+    Cfg (k + k) Symbol State input :=
+  ⟨c.state, c.inputPos, Fin.append c.workTapes helpers, Fin.append c.workTapePos c.workTapePos,
+    c.output⟩
+
+/-- The action `a` with helper tapes: it also performs `write i` on helper tape `i` and moves its
+head as `a` moves the head of work tape `i`. -/
+@[simps -fullyApplied]
+def Action.withHelpers (a : Action k Symbol State) (write : Fin k → Option (Option Symbol)) :
+    Action (k + k) Symbol State :=
+  ⟨a.inputTape, Fin.append a.workTapes fun i => (write i, (a.workTapes i).2), a.output, a.state⟩
+
+variable {c : Cfg k Symbol State input} {helpers : Fin k → ℤ → Option Symbol}
+
+/-- The input symbol does not depend on the helper tapes. -/
+@[simp]
+lemma Cfg.inputSymbol_withHelpers : (c.withHelpers helpers).inputSymbol = c.inputSymbol :=
+  rfl
+
+/-- The heads read the symbols of `c` on the work tapes, and on each helper tape the cell under the
+head of its work tape. -/
+lemma Cfg.workTapeSymbols_withHelpers : (c.withHelpers helpers).workTapeSymbols =
+    Fin.append c.workTapeSymbols fun i => helpers i (c.workTapePos i) := by
+  funext l
+  cases l using Fin.addCases <;> simp [Cfg.workTapeSymbols]
+
+/-- An action with helper tapes acts on a configuration with helper tapes as the action acts on the
+configuration, and it writes on the helper cells under the heads. -/
+lemma Action.apply_withHelpers (a : Action k Symbol State) (write : Fin k → Option (Option Symbol))
+    (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol) :
+    (a.withHelpers write).apply (c.withHelpers helpers) = (a.apply c).withHelpers fun i =>
+      (write i).elim (helpers i) (Function.update (helpers i) (c.workTapePos i)) := by
+  refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> cases l using Fin.addCases <;>
+    simp [Action.apply]
+  cases write _ <;> rfl
+
+end Turing
