@@ -61,6 +61,23 @@ lemma uIcc_workTapePos_subset_visitedByTapeHead (p : ntm.RunPath input) (i : Fin
     · exact he ▸ Finset.mem_insert_self _ _
     · exact Finset.mem_insert_of_mem (ih (by rw [Finset.mem_uIcc] at hz ⊢; omega))
 
+/-- The cells that a head visits along a path form an interval, since the head moves by at most
+one cell per step. -/
+lemma exists_visitedByTapeHead_eq_Icc (p : ntm.RunPath input) (i : Fin k) :
+    ∃ l r : ℤ, p.visitedByTapeHead i = Finset.Icc l r := by
+  induction p using RelSeries.inductionOn' with
+  | singleton c => exact ⟨c.workTapePos i, c.workTapePos i, by simp⟩
+  | snoc p c h ih =>
+    obtain ⟨l, r, hlr⟩ := ih
+    have hm := abs_le.mp (Step.workTapePos_le h i)
+    have hlast : p.last.workTapePos i ∈ Finset.Icc l r :=
+      hlr ▸ ((mem_visitedByTapeHead p).mpr ⟨_, p.last_mem, rfl⟩)
+    rw [Finset.mem_Icc] at hlast
+    refine ⟨min l (c.workTapePos i), max r (c.workTapePos i), ?_⟩
+    ext z
+    simp only [visitedByTapeHead_snoc, hlr, Finset.mem_insert, Finset.mem_Icc]
+    omega
+
 /-- A work-tape cell that differs between the first and the last configuration of a path was
 visited by its head. -/
 lemma mem_visitedByTapeHead_of_workTapes_ne (p : ntm.RunPath input) {i : Fin k} {z : ℤ}
