@@ -223,6 +223,13 @@ lemma mono (h : ntm.RunsWithin S c c' t) (hS : ∀ i, S i ⊆ S' i) (ht : t ≤ 
   let ⟨p, hhead, hlast, hlen, hp⟩ := h
   ⟨p, hhead, hlast, hlen.trans ht, fun d hd i => hS i (hp d hd i)⟩
 
+/-- A step followed by a run is a run of one more step. -/
+lemma head (hstep : ntm.Step c c') (hc : ∀ i, c.workTapePos i ∈ S i)
+    (h : ntm.RunsWithin S c' c'' t) : ntm.RunsWithin S c c'' (t + 1) := by
+  obtain ⟨p, rfl, rfl, ht, hp⟩ := h
+  exact ((single hstep hc (hp _ p.head_mem)).trans ⟨p, rfl, rfl, ht, hp⟩).mono
+    (fun _ => subset_rfl) (by lia)
+
 /-- A step-preserving map of configurations maps a run to a run. -/
 lemma map {T : Fin k' → Finset ℤ} (h : ntm.RunsWithin S c c' t)
     (f : (ntm.stepRel input).Hom (ntm'.stepRel input'))
