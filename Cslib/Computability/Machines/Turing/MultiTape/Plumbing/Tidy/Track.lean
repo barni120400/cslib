@@ -73,7 +73,7 @@ def markedTape (mark origin : Symbol) (V : Finset ℤ) (z : ℤ) : Option Symbol
 
 /-- A helper tape that marks the cells `V` is non-blank on cell `0` and on the cells of `V`. -/
 lemma isSome_markedTape (mark origin : Symbol) (V : Finset ℤ) (z : ℤ) :
-    (markedTape mark origin V z).isSome ↔ z = 0 ∨ z ∈ V := by
+    (markedTape mark origin V z).isSome = decide (z = 0 ∨ z ∈ V) := by
   simp only [markedTape]
   split_ifs <;> simp [*]
 
