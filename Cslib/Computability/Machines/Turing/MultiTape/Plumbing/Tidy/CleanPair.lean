@@ -62,36 +62,32 @@ outside of which the work tape is blank, `walkOver (-1) true (some mark)` walks 
 `l - 1`. It blanks the work tape and leaves only the symbol on cell `0` of the helper tape. -/
 theorem runsWithin_walkOver_clean (hmo : mark ≠ origin) (ip : Fin (input.length + 2))
     (tape : ℤ → Option Symbol) (out : List Symbol) {l x : ℤ} (hl : l ≤ 0) (hx : l - 1 ≤ x)
-    {S : Finset ℤ} (hS : Finset.Icc (l - 1) x ⊆ S)
-    (htape : ∀ z, tape z ≠ none → z ∈ Finset.Icc l x) :
+    {S : Finset ℤ} (hS : ∀ z, l - 1 ≤ z → z ≤ x → z ∈ S)
+    (htape : ∀ z, tape z ≠ none → l ≤ z ∧ z ≤ x) :
     (walkOver (-1) true (some mark)).RunsWithin (Fin.append (fun _ => S) fun _ => S)
       (Cfg.withHelpers ⟨some (), ip, fun _ => tape, fun _ => x, out⟩ fun _ =>
         markedTape mark origin (Finset.Icc l x))
       (Cfg.withHelpers ⟨none, ip, fun _ _ => none, fun _ => l - 1, out⟩ fun _ =>
         markedTape mark origin ∅) ((x - (l - 1)).toNat + 1) := by
-  have hpos (q : Option Unit) (tape helper : ℤ → Option Symbol) {z : ℤ}
-      (hz : z ∈ Finset.Icc (l - 1) x) :=
-    Cfg.workTapePos_withHelpers_mem (S := fun _ => S)
-      (c := (⟨q, ip, fun _ => tape, fun _ => z, out⟩ : Cfg 1 Symbol Unit input))
-      (fun _ => hS hz) fun _ => helper
   induction hn : (x - (l - 1)).toNat generalizing x tape with
   | zero =>
     obtain rfl : x = l - 1 := by lia
     obtain rfl : tape = fun _ => none := funext fun z => by
       by_contra h
-      simpa using htape z h
+      have := htape z h
+      lia
+    have hx := hS (l - 1) le_rfl le_rfl
     rw [Finset.Icc_eq_empty (by lia)]
-    exact .single (step_iff.mpr (step_stop (by simp [isSome_markedTape]; lia)))
-      (hpos _ _ _ (by simp)) (hpos _ _ _ (by simp))
+    exact .single (step_iff.mpr (step_stop (by simp [isSome_markedTape]; lia))) (by simpa)
+      (by simpa)
   | succ n ih =>
     have h := ih (x := x + (-1 : SignType)) (Function.update tape x none) (by simp; lia)
-      (fun z hz => hS (by simp at hz ⊢; lia))
+      (fun z h₁ h₂ => hS z h₁ (by simp at h₂; lia))
       (fun z hz => by
         have := htape z (by grind [Function.update_apply])
-        simp at this ⊢
-        grind [Function.update_apply])
-      (fun q t h z hz => hpos q t h (by simp at hz ⊢; lia)) (by simp; lia)
-    refine .head (step_iff.mpr ?_) (hpos _ _ _ (by simp; lia)) h
+        simp
+        grind [Function.update_apply]) (by simp; lia)
+    refine .head (step_iff.mpr ?_) (by simpa using hS x hx le_rfl) h
     rw [step_move (by simp [isSome_markedTape]; lia)]
     simp only [Option.elim_some, markedTape_erase hmo]
     rw [show (Finset.Icc l x).erase x = Finset.Icc l (x + ((-1 : SignType) : ℤ)) by
@@ -112,31 +108,29 @@ theorem runsWithin_cleanPair (hmo : mark ≠ origin) (ip : Fin (input.length + 2
         markedTape mark origin (Finset.Icc l r))
       (Cfg.withHelpers ⟨none, ip, fun _ _ => none, fun _ => 0, out⟩ fun _ _ => none)
       (3 * (Finset.Icc l r).card + 6) := by
-  simp only [Finset.mem_Icc] at h0 hx
+  simp only [Finset.mem_Icc] at h0 hx htape
+  have hS (z : ℤ) (h₁ : l - 1 ≤ z) (h₂ : z ≤ r + 1) : z ∈ Finset.Icc (l - 1) (r + 1) :=
+    Finset.mem_Icc.mpr ⟨h₁, h₂⟩
   -- 1. right over the marked cells, to the first cell after them
   have h₁ := runsWithin_walkOver_right true ip tape (markedTape mark origin (Finset.Icc l r)) out
-    (x := x) (y := r + 1) (S := Finset.Icc (l - 1) (r + 1)) (by lia)
-    (fun z hz => by simp [isSome_markedTape] at hz ⊢; lia) (by simp [isSome_markedTape]; lia)
-    (Finset.Icc_subset_Icc (by lia) le_rfl)
+    (x := x) (y := r + 1) (by lia) (fun z _ _ => by simp [isSome_markedTape]; lia)
+    (by simp [isSome_markedTape]; lia) fun z _ _ => hS z (by lia) (by lia)
   -- 2. back onto the last marked cell
   have h₂ := runsWithin_walkOver_left false ip tape (markedTape mark origin (Finset.Icc l r)) out
-    (x := r + 1) (y := r) (S := Finset.Icc (l - 1) (r + 1)) (by lia)
-    (fun z hz => by simp [isSome_markedTape] at hz ⊢; lia) (by simp [isSome_markedTape]; lia)
-    (Finset.Icc_subset_Icc (by lia) le_rfl)
+    (x := r + 1) (y := r) (by lia) (fun z _ _ => by simp [isSome_markedTape]; lia)
+    (by simp [isSome_markedTape]; lia) fun z _ _ => hS z (by lia) (by lia)
   -- 3. left over the marked cells, cleaning them: only the symbol on cell `0` is left
-  have h₃ := runsWithin_walkOver_clean hmo ip tape out (l := l) (x := r)
-    (S := Finset.Icc (l - 1) (r + 1)) (by lia) (by lia) (Finset.Icc_subset_Icc le_rfl (by lia))
-    htape
+  have h₃ := runsWithin_walkOver_clean hmo ip tape out (l := l) (x := r) (by lia) (by lia)
+    (fun z _ _ => hS z (by lia) (by lia)) htape
   -- 4. right over the blank cells, to cell `0`
   have h₄ := runsWithin_walkOver_right false ip (fun _ => none) (markedTape mark origin ∅) out
-    (x := l - 1) (y := 0) (S := Finset.Icc (l - 1) (r + 1)) (by lia)
-    (fun z hz => by simp [isSome_markedTape] at hz ⊢; lia) (by simp [isSome_markedTape])
-    (Finset.Icc_subset_Icc le_rfl (by lia))
+    (x := l - 1) (y := 0) (by lia) (fun z _ _ => by simp [isSome_markedTape]; lia)
+    (by simp [isSome_markedTape]) fun z _ _ => hS z (by lia) (by lia)
   -- 5. erase the symbol on cell `0`
   have h₅ := runsWithin_markHeads (none : Option Symbol)
     (⟨none, ip, fun _ _ => none, fun _ => 0, out⟩ : Cfg 1 Symbol Unit input)
     (fun _ => markedTape mark origin ∅) (S := fun _ => Finset.Icc (l - 1) (r + 1))
-    (fun _ => Finset.mem_Icc.mpr ⟨by lia, by lia⟩)
+    (fun _ => hS 0 (by lia) (by lia))
   have horigin : markCell none (markedTape mark origin ∅) 0 = fun _ => none := by
     funext z
     by_cases hz : z = 0 <;> simp [markCell, markedTape, hz]

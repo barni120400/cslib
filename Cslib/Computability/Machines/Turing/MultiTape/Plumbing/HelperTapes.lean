@@ -6,7 +6,7 @@ Authors: Aviv Bar Natan
 
 module
 
-public import Cslib.Computability.Machines.Turing.MultiTape.Configuration
+public import Cslib.Computability.Machines.Turing.MultiTape.Deterministic
 public import Cslib.Foundations.Data.Fin.Tuple
 
 /-!
@@ -28,6 +28,8 @@ Work tape `i` is tape `Fin.castAdd k i` and its helper tape is tape `Fin.natAdd 
 
 * `Turing.Action.apply_withHelpers`: such an action acts on such a configuration as the action acts
   on the configuration, and it writes on the helper cells under the heads.
+* `Turing.MultiTapeTM.step_ofTr_withHelpers`: the step of a machine whose transition function
+  answers with such an action.
 -/
 
 @[expose] public section
@@ -87,5 +89,27 @@ lemma Action.apply_withHelpers (a : Action k Symbol State) (write : Fin k → Op
   refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> cases l using Fin.addCases with
   | left i => simp [Action.apply]
   | right i => cases h : write i <;> simp [Action.apply, h]
+
+/-- The heads of a configuration with helper tapes are in the cells `S` exactly when the heads of
+the configuration are. -/
+@[simp]
+lemma Cfg.forall_workTapePos_withHelpers_mem {S : Fin k → Finset ℤ} :
+    (∀ j, (c.withHelpers helpers).workTapePos j ∈ Fin.append S S j) ↔
+      ∀ i, c.workTapePos i ∈ S i := by
+  simp [Fin.forall_fin_add]
+
+/-- **The step of a machine with helper tapes.** If the transition function of the machine answers
+the symbols under the heads by an action with helper tapes, then its step on a configuration with
+helper tapes is that action on the configuration, with the helper cells under the heads written. -/
+theorem MultiTapeTM.step_ofTr_withHelpers {q₀ q : State}
+    {f : State → Option Symbol → (Fin (k + k) → Option Symbol) → Action (k + k) Symbol State}
+    (hq : c.state = some q) (helpers : Fin k → ℤ → Option Symbol) {a : Action k Symbol State}
+    {write : Fin k → Option (Option Symbol)}
+    (hf : f q c.inputSymbol (Fin.append c.workTapeSymbols fun i => helpers i (c.workTapePos i)) =
+      a.withHelpers write) :
+    (MultiTapeTM.ofTr q₀ f).step (c.withHelpers helpers) = (a.apply c).withHelpers fun i =>
+      (write i).elim (helpers i) (Function.update (helpers i) (c.workTapePos i)) := by
+  rw [MultiTapeTM.step_of_state (cfg := c.withHelpers helpers) hq, MultiTapeTM.tr_ofTr,
+    Cfg.workTapeSymbols_withHelpers, Cfg.inputSymbol_withHelpers, hf, Action.apply_withHelpers]
 
 end Turing
