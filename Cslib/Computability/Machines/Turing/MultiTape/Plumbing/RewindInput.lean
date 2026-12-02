@@ -140,11 +140,8 @@ public theorem runsWithin_rewindInput {k : ℕ} {State : Type*} (c : Cfg k Symbo
     runFrom_rewindInput c.inputPos nofun nofun c.output
   have h : (rewindInput Symbol).RunsWithin (fun i => i.elim0) q.head q.last
       (c.inputPos.val - 1 + 2) := ⟨q, rfl, rfl, le_rfl, fun _ _ i => i.elim0⟩
-  have h := h.map (embedHom (rewindInput Symbol) (noTapes k) c.workTapes c.workTapePos) (T := S)
-    fun d _ i => by
-      rw [embedHom_apply, embed_noTapes]
-      exact hS i
-  rw [hq, embedHom_apply, embedHom_apply, embed_noTapes, embed_noTapes] at h
-  exact h
+  have h := runsWithin_extendTapes (noTapes k) h c.workTapes c.workTapePos (T := S)
+    (fun j => j.elim0) fun l _ => hS l
+  rwa [hq, embed_noTapes, embed_noTapes] at h
 
 end Turing.MultiTapeTM
