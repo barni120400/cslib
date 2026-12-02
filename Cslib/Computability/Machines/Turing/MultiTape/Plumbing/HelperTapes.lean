@@ -91,11 +91,10 @@ lemma Action.apply_withHelpers (a : Action k Symbol State) (write : Fin k → Op
   | right i => cases h : write i <;> simp [Action.apply, h]
 
 /-- The heads of a configuration with helper tapes are in the cells `S` exactly when the heads of
-the configuration are. -/
+the configuration are. This is the form `simp` reaches. -/
 @[simp]
-lemma Cfg.forall_workTapePos_withHelpers_mem {S : Fin k → Finset ℤ} :
-    (∀ j, (c.withHelpers helpers).workTapePos j ∈ Fin.append S S j) ↔
-      ∀ i, c.workTapePos i ∈ S i := by
+lemma forall_append_mem_append {heads : Fin k → ℤ} {S : Fin k → Finset ℤ} :
+    (∀ j, Fin.append heads heads j ∈ Fin.append S S j) ↔ ∀ i, heads i ∈ S i := by
   simp [Fin.forall_fin_add]
 
 /-- **The step of a machine with helper tapes.** If the transition function of the machine answers
