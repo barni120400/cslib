@@ -71,6 +71,12 @@ theorem step_withHelpers (tm : MultiTapeTM k Symbol State) (mark : Symbol)
 def markedTape (mark origin : Symbol) (V : Finset ℤ) (z : ℤ) : Option Symbol :=
   if z = 0 then some origin else if z ∈ V then some mark else none
 
+/-- A helper tape that marks the cells `V` is non-blank on cell `0` and on the cells of `V`. -/
+lemma isSome_markedTape (mark origin : Symbol) (V : Finset ℤ) (z : ℤ) :
+    (markedTape mark origin V z).isSome ↔ z = 0 ∨ z ∈ V := by
+  simp only [markedTape]
+  split_ifs <;> simp [*]
+
 /-- Writing `origin` on cell `0` of a blank tape gives the helper tape that marks no cell. -/
 lemma markCell_origin (mark origin : Symbol) :
     markCell (some origin) (fun _ => none) 0 = markedTape mark origin ∅ := by
