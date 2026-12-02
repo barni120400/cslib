@@ -6,6 +6,7 @@ Authors: Christian Reitwiessner, Samuel Schlesinger
 
 module
 
+public import Mathlib.Basic.Finite.Sum
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
 
 /-!
@@ -28,6 +29,8 @@ second.
   cells that the two paths visit.
 * `Turing.MultiTapeTM.runsWithin_seq`: runs within given cells compose, their step bounds adding.
 * `Turing.MultiTapeTM.transformsTapes_seq`: transformations compose, bounds adding.
+* `Turing.MultiTapeTM.seqAll`: a family of machines run one after the other, and
+  `Turing.MultiTapeTM.runsWithin_seqAll`: their runs compose.
 -/
 
 @[expose] public section
@@ -111,5 +114,56 @@ theorem transformsTapes_seq
   exact ⟨ws'', e₀ ++ e₁, ⟨ws', e₀, e₁, hQ₀, hQ₁, rfl⟩, p, by simp [hh, hh₀]; rfl,
     by simp [hl, hl₁], ht.trans (Nat.add_le_add ht₀ ht₁),
     hs.trans (Nat.add_le_add hs₀ hs₁)⟩
+
+/-! ### Running a family of machines in turn -/
+
+section SeqAll
+
+universe u
+
+variable {State : Type u}
+
+/-- The states of `seqAll n m`: the states of each of its `n` machines, and one state for the
+machine that does nothing when `n = 0`. -/
+def SeqAllState (State : Type u) : ℕ → Type u
+  | 0 => PUnit
+  | n + 1 => SeqAllState State n ⊕ State
+
+instance SeqAllState.finite [Finite State] (n : ℕ) : Finite (SeqAllState State n) := by
+  induction n with
+  | zero => exact inferInstanceAs (Finite PUnit)
+  | succ n ih =>
+    have := ih
+    exact inferInstanceAs (Finite (SeqAllState State n ⊕ State))
+
+/-- The machines `m 0, …, m (n - 1)` run one after the other on shared tapes, each started where
+the previous one halted. With no machine at all it halts in one step and changes nothing. -/
+noncomputable def seqAll : (n : ℕ) → (Fin n → MultiTapeTM k Symbol State) →
+    MultiTapeTM k Symbol (SeqAllState State n)
+  | 0, _ => ofTr PUnit.unit fun _ _ _ => ⟨0, fun _ => (none, 0), none, none⟩
+  | n + 1, m => (seqAll n fun i => m i.castSucc).seq (m (Fin.last n))
+
+/-- **Running a family of machines in turn.** If machine `m i` runs from the configuration `C i`
+to the configuration `C (i + 1)` within `t i` steps, then `seqAll n m` runs from `C 0` to `C n`,
+and the step bounds add. -/
+theorem runsWithin_seqAll {σ : Type*} {n : ℕ} (m : Fin n → MultiTapeTM k Symbol State)
+    (C : ℕ → Cfg k Symbol σ input) (t : ℕ → ℕ) {S : Fin k → Finset ℤ}
+    (h : ∀ i : Fin n, (m i).RunsWithin S ((C i).withState (some (m i).q₀))
+      ((C (i + 1)).withState none) (t i))
+    (hS : ∀ i, (C 0).workTapePos i ∈ S i) :
+    (seqAll n m).RunsWithin S ((C 0).withState (some (seqAll n m).q₀)) ((C n).withState none)
+      (∑ i ∈ Finset.range n, t i + 1) := by
+  induction n with
+  | zero =>
+    refine MultiTapeNTM.RunsWithin.single ?_ hS hS
+    simp only [MultiTapeNTM.Step, seqAll, ofTr, Cfg.withState_state, exists_eq_left']
+    refine Cfg.ext ?_ ?_ ?_ ?_ ?_ <;> simp [Action.apply, Cfg.withState]
+  | succ n ih =>
+    refine (runsWithin_seq (ih (fun i => m i.castSucc) fun i => h i.castSucc) rfl
+      (h (Fin.last n))).mono (fun _ => subset_rfl) ?_
+    rw [Finset.sum_range_succ, Fin.val_last]
+    lia
+
+end SeqAll
 
 end Turing.MultiTapeTM
