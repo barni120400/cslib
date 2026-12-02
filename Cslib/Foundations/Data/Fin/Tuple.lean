@@ -32,6 +32,16 @@ theorem castAdd_ne_natAdd (i : Fin m) (j : Fin n) : castAdd n i ≠ natAdd m j :
 theorem append_addNat (a b : Fin n → α) (i : Fin n) : append a b (i.addNat n) = b i := by
   rw [← natAdd_eq_addNat, append_right]
 
+/-- The first of two appended entries. -/
+@[simp]
+theorem append_one_zero (a b : Fin 1 → α) : append a b 0 = a 0 :=
+  rfl
+
+/-- The second of two appended entries. -/
+@[simp]
+theorem append_one_one (a b : Fin 1 → α) : append a b 1 = b 0 :=
+  rfl
+
 /-- Post-composition commutes with `Fin.append`. -/
 theorem comp_append (f : α → β) (a : Fin m → α) (b : Fin n → α) :
     f ∘ append a b = append (f ∘ a) (f ∘ b) := by
