@@ -127,4 +127,24 @@ public theorem exists_runPath_rewindInput {k : ℕ} {State : Type*}
   simpa [MultiTapeNTM.RunPath.space] using
     space_map_embedHom_le (rewindInput Symbol) (noTapes k) c.workTapes c.workTapePos q
 
+/-- **Rewinding the input as a run.** As `exists_runPath_rewindInput`, with the work-tape heads
+staying where they are. -/
+public theorem runsWithin_rewindInput {k : ℕ} {State : Type*} (c : Cfg k Symbol State input)
+    {S : Fin k → Finset ℤ} (hS : ∀ i, c.workTapePos i ∈ S i) :
+    ((rewindInput Symbol).extendTapes (noTapes k)).RunsWithin S
+      (c.withState (some (rewindInput Symbol).q₀))
+      ⟨none, 1, c.workTapes, c.workTapePos, c.output⟩ (c.inputPos.val - 1 + 2) := by
+  let q := MultiTapeNTM.RunPath.ofDeterministic (rewindInput Symbol)
+    ⟨some (rewindInput Symbol).q₀, c.inputPos, nofun, nofun, c.output⟩ (c.inputPos.val - 1 + 2)
+  have hq : q.last = ⟨none, 1, nofun, nofun, c.output⟩ :=
+    runFrom_rewindInput c.inputPos nofun nofun c.output
+  have h : (rewindInput Symbol).RunsWithin (fun i => i.elim0) q.head q.last
+      (c.inputPos.val - 1 + 2) := ⟨q, rfl, rfl, le_rfl, fun _ _ i => i.elim0⟩
+  have h := h.map (embedHom (rewindInput Symbol) (noTapes k) c.workTapes c.workTapePos) (T := S)
+    fun d _ i => by
+      rw [embedHom_apply, embed_noTapes]
+      exact hS i
+  rw [hq, embedHom_apply, embedHom_apply, embed_noTapes, embed_noTapes] at h
+  exact h
+
 end Turing.MultiTapeTM
