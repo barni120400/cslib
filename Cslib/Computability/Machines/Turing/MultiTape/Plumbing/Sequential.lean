@@ -6,6 +6,7 @@ Authors: Christian Reitwiessner, Samuel Schlesinger
 
 module
 
+public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Basic.Finite.Sum
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
 
@@ -147,21 +148,24 @@ noncomputable def seqAll : (n : ℕ) → (Fin n → MultiTapeTM k Symbol State) 
 to the configuration `C (i + 1)` within `t i` steps, then `seqAll n m` runs from `C 0` to `C n`,
 and the step bounds add. -/
 theorem runsWithin_seqAll {σ : Type*} {n : ℕ} (m : Fin n → MultiTapeTM k Symbol State)
-    (C : ℕ → Cfg k Symbol σ input) (t : ℕ → ℕ) {S : Fin k → Finset ℤ}
+    (C : ℕ → Cfg k Symbol σ input) (t : Fin n → ℕ) {S : Fin k → Finset ℤ}
     (h : ∀ i : Fin n, (m i).RunsWithin S ((C i).withState (some (m i).q₀))
       ((C (i + 1)).withState none) (t i))
     (hS : ∀ i, (C 0).workTapePos i ∈ S i) :
     (seqAll n m).RunsWithin S ((C 0).withState (some (seqAll n m).q₀)) ((C n).withState none)
-      (∑ i ∈ Finset.range n, t i + 1) := by
+      (∑ i, t i + 1) := by
   induction n with
   | zero =>
-    refine MultiTapeNTM.RunsWithin.single ?_ hS hS
-    simp only [MultiTapeNTM.Step, seqAll, ofTr, Cfg.withState_state, exists_eq_left']
-    refine Cfg.ext ?_ ?_ ?_ ?_ ?_ <;> simp [Action.apply, Cfg.withState]
+    have h1 : (seqAll 0 m).RunsWithin S ((C 0).withState (some (seqAll 0 m).q₀))
+        ((C 0).withState none) 1 := by
+      refine MultiTapeNTM.RunsWithin.single ?_ hS hS
+      simp only [MultiTapeNTM.Step, seqAll, ofTr, Cfg.withState_state, exists_eq_left']
+      refine Cfg.ext ?_ ?_ ?_ ?_ ?_ <;> simp [Action.apply, Cfg.withState]
+    exact h1.mono (fun _ => subset_rfl) (Nat.le_add_left 1 _)
   | succ n ih =>
-    refine (runsWithin_seq (ih (fun i => m i.castSucc) fun i => h i.castSucc) rfl
-      (h (Fin.last n))).mono (fun _ => subset_rfl) ?_
-    rw [Finset.sum_range_succ, Fin.val_last]
+    refine (runsWithin_seq (ih (fun i => m i.castSucc) (fun i => t i.castSucc)
+      fun i => h i.castSucc) rfl (h (Fin.last n))).mono (fun _ => subset_rfl) ?_
+    rw [Fin.sum_univ_castSucc]
     lia
 
 end SeqAll
