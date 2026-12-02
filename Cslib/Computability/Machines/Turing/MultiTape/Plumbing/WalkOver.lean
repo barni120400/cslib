@@ -66,6 +66,18 @@ lemma cells_succ (x : ℤ) (d : SignType) (n : ℕ) :
     cells x d (n + 1) = insert (x + d * n) (cells x d n) := by
   simp [cells, Finset.range_add_one]
 
+/-- A walk to the right goes over the cells `x, …, x + n - 1`. -/
+lemma cells_one (x : ℤ) (n : ℕ) : cells x 1 n = Finset.Ico x (x + n) := by
+  ext z
+  simp only [mem_cells, Finset.mem_Ico, SignType.coe_one, one_mul]
+  exact ⟨by rintro ⟨j, hj, rfl⟩; lia, fun h => ⟨(z - x).toNat, by lia, by lia⟩⟩
+
+/-- A walk to the left goes over the cells `x - n + 1, …, x`. -/
+lemma cells_neg_one (x : ℤ) (n : ℕ) : cells x (-1) n = Finset.Ioc (x - n) x := by
+  ext z
+  simp only [mem_cells, Finset.mem_Ioc, SignType.coe_neg_one, neg_mul, one_mul]
+  exact ⟨by rintro ⟨j, hj, rfl⟩; lia, fun h => ⟨(x - z).toNat, by lia, by lia⟩⟩
+
 open scoped Classical in
 /-- Walking over a cell: the cell is erased as `erase` says and the heads move by `d`. -/
 lemma step_move (h : (helper x).isSome = marked) :
