@@ -118,4 +118,22 @@ theorem ComputesInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k 
       Finset.card_univ, Fintype.card_fin, smul_eq_mul]
     lia
 
+/-- If `tm` computes a function in time `t` and space `s`, then `tidy tm mark origin` computes it
+tidily in time `2 * t + 9 * s + 5` and space `6 * s`. -/
+theorem ComputesFunInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State}
+    {α β : Type*} {encIn : α ↪ List Symbol} {encOut : β ↪ List Symbol} {f : α → β} {t s : α → ℕ}
+    (h : tm.ComputesFunInTimeAndSpace encIn encOut f t s) :
+    ComputesFunTidilyInTimeAndSpace (tidy tm mark origin) encIn encOut f
+      (fun a => 2 * t a + 9 * s a + 5) (fun a => 6 * s a) :=
+  fun a => (h a).tidy hmo
+
+/-- **Computable functions are tidily computable**, with linear time and space overhead. -/
+theorem ComputableInTimeAndSpace.tidy {α β : Type*} {f : α → β} {encIn : α ↪ List Bool}
+    {encOut : β ↪ List Bool} {t s : α → ℕ} (h : ComputableInTimeAndSpace f encIn encOut t s) :
+    ComputableTidilyInTimeAndSpace f encIn encOut (fun a => 2 * t a + 9 * s a + 5)
+      (fun a => 6 * s a) := by
+  obtain ⟨k, State, _, tm, htm⟩ := h
+  exact ⟨k + k, _, inferInstance, MultiTapeTM.tidy tm false true,
+    htm.tidy (by decide)⟩
+
 end Turing.MultiTapeTM
