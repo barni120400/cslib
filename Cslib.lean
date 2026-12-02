@@ -128,6 +128,7 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Sequential
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.CleanAll
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.CleanPair
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.Defs
+public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.Tidy
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.Track
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.WalkOver
