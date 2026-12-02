@@ -21,6 +21,8 @@ tape `i` and helper tape `i` of a machine with `k` work tapes and their helper t
 * `Turing.MultiTapeTM.pairEmb`: the embedding of the two tapes.
 * `Turing.MultiTapeTM.embed_pairEmb`: a configuration of the two tapes, placed on pair `i`, is the
   configuration with helper tapes whose pair `i` is replaced.
+* `Turing.MultiTapeTM.runsWithin_extendTapes_pairEmb`: a run of the machine on the two tapes is a
+  run of `tm.extendTapes (pairEmb i)` on pair `i`, with the other tapes left as they are.
 -/
 
 @[expose] public section
@@ -121,5 +123,53 @@ theorem embed_pairEmb (i : Fin k) (c₁ : Cfg 1 Symbol State input)
           Fin.append_right, Function.update_self]
       · rw [embed_workTapePos_of_notMem_range _ _ _ _ (natAdd_notMem_range_pairEmb hj),
           Fin.append_right, Function.update_of_ne hj]
+
+/-- **Running a machine on pair `i`.** A run of a machine on one work tape with its helper tape is
+a run of `tm.extendTapes (pairEmb i)` on work tape `i` and helper tape `i` of a configuration with
+helper tapes. The other tapes and heads are left as they are. -/
+theorem runsWithin_extendTapes_pairEmb {tm : MultiTapeTM (1 + 1) Symbol State} (i : Fin k)
+    {S₁ : Finset ℤ} {c₁ c₁' : Cfg 1 Symbol State input}
+    {helper₁ helper₁' : Fin 1 → ℤ → Option Symbol} {t : ℕ}
+    (h : tm.RunsWithin (Fin.append (fun _ => S₁) fun _ => S₁) (c₁.withHelpers helper₁)
+      (c₁'.withHelpers helper₁') t)
+    (c : Cfg k Symbol State' input) (helpers : Fin k → ℤ → Option Symbol) {S : Fin k → Finset ℤ}
+    (hS : ∀ j, c.workTapePos j ∈ S j) (hi : S₁ ⊆ S i) :
+    (tm.extendTapes (pairEmb i)).RunsWithin (Fin.append S S)
+      (Cfg.withHelpers
+        ⟨c₁.state, c₁.inputPos, Function.update c.workTapes i (c₁.workTapes 0),
+          Function.update c.workTapePos i (c₁.workTapePos 0), c₁.output⟩
+        (Function.update helpers i (helper₁ 0)))
+      (Cfg.withHelpers
+        ⟨c₁'.state, c₁'.inputPos, Function.update c.workTapes i (c₁'.workTapes 0),
+          Function.update c.workTapePos i (c₁'.workTapePos 0), c₁'.output⟩
+        (Function.update helpers i (helper₁' 0))) t := by
+  have h := h.map (embedHom tm (pairEmb i) (c.withHelpers helpers).workTapes
+    (c.withHelpers helpers).workTapePos) (T := Fin.append S S) fun d hd l => by
+      rw [embedHom_apply]
+      simp only [Cfg.withHelpers_workTapePos]
+      cases l using Fin.addCases with
+      | left j =>
+        rw [Fin.append_left]
+        by_cases hj : j = i
+        · subst hj
+          rw [← pairEmb_castAdd j 0, embed_workTapePos_embed]
+          have hd := hd (Fin.castAdd 1 0)
+          rw [Fin.append_left] at hd
+          exact hi hd
+        · rw [embed_workTapePos_of_notMem_range _ _ _ _ (castAdd_notMem_range_pairEmb hj),
+            Fin.append_left]
+          exact hS j
+      | right j =>
+        rw [Fin.append_right]
+        by_cases hj : j = i
+        · subst hj
+          rw [← pairEmb_natAdd j 0, embed_workTapePos_embed]
+          have hd := hd (Fin.natAdd 1 0)
+          rw [Fin.append_right] at hd
+          exact hi hd
+        · rw [embed_workTapePos_of_notMem_range _ _ _ _ (natAdd_notMem_range_pairEmb hj),
+            Fin.append_right]
+          exact hS j
+  rwa [embedHom_apply, embedHom_apply, embed_pairEmb, embed_pairEmb] at h
 
 end Turing.MultiTapeTM
