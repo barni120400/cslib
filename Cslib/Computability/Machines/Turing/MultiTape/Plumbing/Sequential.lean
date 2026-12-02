@@ -75,6 +75,17 @@ theorem exists_runPath_seq {p₀ : tm₀.RunPath input} (h₀ : p₀.last.Halted
     (Finset.sum_le_sum fun i _ => (Finset.card_le_card (hv i)).trans
       (Finset.card_union_le _ _)).trans_eq Finset.sum_add_distrib, hv⟩
 
+/-- **Sequential composition of runs.** A run of `tm₀` to a halted configuration and a run of `tm₁`
+started where `tm₀` halted combine into a run of `seq`, and their step bounds add. -/
+theorem runs_seq {c c' : Cfg k Symbol State₀ input} {c'' : Cfg k Symbol State₁ input} {t₀ t₁ : ℕ}
+    (h₀ : tm₀.Runs c c' t₀) (hc' : c'.Halted) (h₁ : tm₁.Runs (c'.withState (some tm₁.q₀)) c'' t₁) :
+    (tm₀.seq tm₁).Runs (c.mapState (handOver tm₁.q₀)) (c''.mapState (Option.map .inr))
+      (t₀ + t₁) := by
+  obtain ⟨p₀, rfl, rfl, ht₀⟩ := h₀
+  obtain ⟨p₁, hh₁, rfl, ht₁⟩ := h₁
+  obtain ⟨p, hh, hl, ht, -, -⟩ := exists_runPath_seq hc' hh₁
+  exact ⟨p, hh, hl, by lia⟩
+
 /-- **Sequential composition of runs within given cells.** A run of `tm₀` to a halted configuration
 and a run of `tm₁` started where `tm₀` halted combine into a run of `seq` within the same cells,
 and their step bounds add. -/

@@ -84,23 +84,25 @@ theorem embed_pairEmb (i : Fin k) (c₁ : Cfg 1 Symbol State input)
 /-- **Running a machine on pair `i`.** A run of a machine on one work tape with its helper tape,
 started on work tape `i` and helper tape `i` of a configuration with helper tapes, is a run of
 `tm.extendTapes (pairEmb i)` from that configuration. It replaces pair `i` and leaves the other
-tapes and heads as they are. -/
+tapes and heads as they are. A run of `t` steps keeps the heads of pair `i` within `t` cells of the
+cell they start on. -/
 theorem runsWithin_extendTapes_pairEmb {tm : MultiTapeTM (1 + 1) Symbol State} (i : Fin k)
     (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol)
     {c₁ : Cfg 1 Symbol State input} {helper₁ : Fin 1 → ℤ → Option Symbol} {t : ℕ}
     {S : Fin k → Finset ℤ}
-    (h : tm.RunsWithin (Fin.append (fun _ => S i) fun _ => S i)
+    (h : tm.Runs
       (Cfg.withHelpers ⟨c.state, c.inputPos, fun _ => c.workTapes i, fun _ => c.workTapePos i,
         c.output⟩ fun _ => helpers i) (c₁.withHelpers helper₁) t)
-    (hS : ∀ j, c.workTapePos j ∈ S j) :
+    (hS : ∀ j, c.workTapePos j ∈ S j)
+    (hi : Finset.Icc (c.workTapePos i - t) (c.workTapePos i + t) ⊆ S i) :
     (tm.extendTapes (pairEmb i)).RunsWithin (Fin.append S S) (c.withHelpers helpers)
       (Cfg.withHelpers
         ⟨c₁.state, c₁.inputPos, Function.update c.workTapes i (c₁.workTapes 0),
           Function.update c.workTapePos i (c₁.workTapePos 0), c₁.output⟩
         (Function.update helpers i (helper₁ 0))) t := by
-  have h := runsWithin_extendTapes (pairEmb i) h (c.withHelpers helpers).workTapes
+  have h := runsWithin_extendTapes (pairEmb i) h.runsWithin (c.withHelpers helpers).workTapes
     (c.withHelpers helpers).workTapePos (T := Fin.append S S)
-    (by simp [Fin.forall_fin_two, pairEmb_zero, pairEmb_one])
+    (by simpa [Fin.forall_fin_two, pairEmb_zero, pairEmb_one] using hi)
     fun l _ => Cfg.workTapePos_withHelpers_mem hS helpers l
   rw [embed_pairEmb, embed_pairEmb] at h
   simpa using h

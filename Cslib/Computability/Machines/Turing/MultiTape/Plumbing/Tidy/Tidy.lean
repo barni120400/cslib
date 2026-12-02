@@ -29,7 +29,7 @@ The time and space overhead is linear.
 * `Turing.MultiTapeTM.runsWithin_tidy`: its run, following a halting run path of `tm`.
 * `Turing.MultiTapeTM.ComputesInTimeAndSpace.tidy`: if `tm` computes an output in time `t` and
   space `s`, then `tidy tm mark origin` computes it tidily in time `2 * t + 9 * s + 5` and space
-  `6 * s`.
+  `38 * s`.
 * `Turing.MultiTapeTM.ComputableInTimeAndSpace.tidy`: a computable function is tidily computable
   within these bounds.
 -/
@@ -54,27 +54,32 @@ noncomputable def tidy (tm : MultiTapeTM k Symbol State) (mark origin : Symbol) 
 halting run path of `tm`, then `tidy tm mark origin` runs from its initial configuration to the
 configuration with the output of the path, blank work tapes and all heads back on their starting
 cells. It takes at most twice the steps of the path, three steps per visited cell and `6 * k + 5`
-more, and its heads stay within `l i - 1, …, r i + 1`. -/
+more, and the heads of a pair stay within three cells per visited cell and six more of the cells
+`l i, …, r i`. -/
 theorem runsWithin_tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State}
     {input : List Symbol} {p : tm.RunPath input} (hhead : p.head = tm.initCfg input)
     (hlast : p.last.Halted) (l r : Fin k → ℤ)
     (hV : ∀ i, p.visitedByTapeHead i = Finset.Icc (l i) (r i)) :
     (tidy tm mark origin).RunsWithin
-      (Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1)) fun i => Finset.Icc (l i - 1) (r i + 1))
+      (Fin.append
+        (fun i => Finset.Icc (l i - (3 * (p.visitedByTapeHead i).card + 6 : ℕ))
+          (r i + (3 * (p.visitedByTapeHead i).card + 6 : ℕ)))
+        fun i => Finset.Icc (l i - (3 * (p.visitedByTapeHead i).card + 6 : ℕ))
+          (r i + (3 * (p.visitedByTapeHead i).card + 6 : ℕ)))
       (wordsCfg input (some (tidy tm mark origin).q₀) (fun _ => []) [])
       (wordsCfg input none (fun _ => []) p.last.output)
       (2 * p.length + 3 * p.space + 6 * k + 5) := by
   have hmem (d : Cfg k Symbol State input) (hd : d ∈ p) (i : Fin k) :
       d.workTapePos i ∈ p.visitedByTapeHead i := p.mem_visitedByTapeHead.mpr ⟨d, hd, rfl⟩
   have h0 (i : Fin k) : 0 ∈ p.visitedByTapeHead i := by simpa [hhead] using hmem _ p.head_mem i
-  have hS (i : Fin k) : p.visitedByTapeHead i ⊆ Finset.Icc (l i - 1) (r i + 1) :=
-    hV i ▸ Finset.Icc_subset_Icc (by lia) (by lia)
+  have hS (i : Fin k) : p.visitedByTapeHead i ⊆
+      Finset.Icc (l i - (3 * (p.visitedByTapeHead i).card + 6 : ℕ))
+        (r i + (3 * (p.visitedByTapeHead i).card + 6 : ℕ)) :=
+    (hV i).trans_subset (Finset.Icc_subset_Icc (by lia) (by lia))
   have h₁ := runsWithin_track tm mark origin hhead hlast
   have h₂ := runsWithin_cleanAll hmo p.last l r hV h0 (hmem _ p.last_mem) fun i z hz =>
     p.mem_visitedByTapeHead_of_workTapes_ne (by rw [hhead]; exact hz)
   have h₃ := runsWithin_rewindInput
-    (S := Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1)) fun i =>
-      Finset.Icc (l i - 1) (r i + 1))
     (Cfg.withHelpers (State := SeqAllState ((((Unit ⊕ Unit) ⊕ Unit) ⊕ Unit) ⊕ Unit) k)
       ⟨none, p.last.inputPos, fun _ _ => none, fun _ => 0, p.last.output⟩ fun _ _ => none)
     (Cfg.workTapePos_withHelpers_mem (fun i => hS i (h0 i)) _)
@@ -94,11 +99,11 @@ theorem runsWithin_tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State
 
 /-- **Every computation can be made tidy.** If `tm` computes `output` from `input` in time `t` and
 space `s`, then `tidy tm mark origin` computes it tidily in time `2 * t + 9 * s + 5` and space
-`6 * s`. -/
+`38 * s`. -/
 theorem ComputesInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State}
     {input output : List Symbol} {t s : ℕ} (h : tm.ComputesInTimeAndSpace input output t s) :
     (tidy tm mark origin).ComputesTidilyInTimeAndSpace input output (2 * t + 9 * s + 5)
-      (6 * s) := by
+      (38 * s) := by
   have hk : k ≤ s := h.2.2.numTapes_le
   obtain ⟨p, hhead, hhalt, rfl, ht, hs⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h
   choose l r hV using p.exists_visitedByTapeHead_eq_Icc
@@ -108,32 +113,33 @@ theorem ComputesInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k 
     change p.length ≤ t at ht
     lia
   · refine (P.space_le_sum_card hPS).trans ?_
-    have hcard (i : Fin k) :
-        (Finset.Icc (l i - 1) (r i + 1)).card ≤ (p.visitedByTapeHead i).card + 2 := by
-      rw [hV i, Int.card_Icc, Int.card_Icc]
+    have hcard (i : Fin k) : (Finset.Icc (l i - (3 * (p.visitedByTapeHead i).card + 6 : ℕ))
+        (r i + (3 * (p.visitedByTapeHead i).card + 6 : ℕ))).card ≤
+        7 * (p.visitedByTapeHead i).card + 12 := by
+      rw [Int.card_Icc, hV i, Int.card_Icc]
       lia
     have hsum := Finset.sum_le_sum fun i (_ : i ∈ Finset.univ) => hcard i
-    rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
-      smul_eq_mul] at hsum
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, Finset.card_univ,
+      Fintype.card_fin, smul_eq_mul] at hsum
     rw [Fin.sum_univ_add]
     simp only [Fin.append_left, Fin.append_right]
-    change _ ≤ p.space + k * 2 at hsum
+    change _ ≤ 7 * p.space + k * 12 at hsum
     lia
 
 /-- If `tm` computes a function in time `t` and space `s`, then `tidy tm mark origin` computes it
-tidily in time `2 * t + 9 * s + 5` and space `6 * s`. -/
+tidily in time `2 * t + 9 * s + 5` and space `38 * s`. -/
 theorem ComputesFunInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State}
     {α β : Type*} {encIn : α ↪ List Symbol} {encOut : β ↪ List Symbol} {f : α → β} {t s : α → ℕ}
     (h : tm.ComputesFunInTimeAndSpace encIn encOut f t s) :
     ComputesFunTidilyInTimeAndSpace (tidy tm mark origin) encIn encOut f
-      (fun a => 2 * t a + 9 * s a + 5) (fun a => 6 * s a) :=
+      (fun a => 2 * t a + 9 * s a + 5) (fun a => 38 * s a) :=
   fun a => (h a).tidy hmo
 
 /-- **Computable functions are tidily computable**, with linear time and space overhead. -/
 theorem ComputableInTimeAndSpace.tidy {α β : Type*} {f : α → β} {encIn : α ↪ List Bool}
     {encOut : β ↪ List Bool} {t s : α → ℕ} (h : ComputableInTimeAndSpace f encIn encOut t s) :
     ComputableTidilyInTimeAndSpace f encIn encOut (fun a => 2 * t a + 9 * s a + 5)
-      (fun a => 6 * s a) := by
+      (fun a => 38 * s a) := by
   obtain ⟨k, State, _, tm, htm⟩ := h
   exact ⟨k + k, _, inferInstance, MultiTapeTM.tidy tm false true,
     htm.tidy (by decide)⟩

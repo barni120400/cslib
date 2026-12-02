@@ -170,6 +170,32 @@ lemma space_map_le (p : ntm.RunPath input) (f : (ntm.stepRel input).Hom (ntm'.st
 
 end RunPath
 
+/-! ### Runs -/
+
+/-- `ntm.Runs c c' t`: `ntm` has a run path from `c` to `c'` of at most `t` steps. -/
+def Runs (ntm : MultiTapeNTM k Symbol State) (c c' : Cfg k Symbol State input) (t : ℕ) : Prop :=
+  ∃ p : ntm.RunPath input, p.head = c ∧ p.last = c' ∧ p.length ≤ t
+
+namespace Runs
+
+variable {c c' c'' : Cfg k Symbol State input} {t t' : ℕ}
+
+/-- A step is a run of one step. -/
+lemma single (h : ntm.Step c c') : ntm.Runs c c' 1 :=
+  ⟨(RelSeries.singleton _ c).snoc c' h, RelSeries.head_snoc .., RelSeries.last_snoc .., le_rfl⟩
+
+/-- A step followed by a run is a run of one more step. -/
+lemma head (hstep : ntm.Step c c') (h : ntm.Runs c' c'' t) : ntm.Runs c c'' (t + 1) := by
+  obtain ⟨p, rfl, rfl, ht⟩ := h
+  exact ⟨p.cons c hstep, RelSeries.head_cons .., RelSeries.last_cons .., by simpa using ht⟩
+
+/-- The step bound of a run can be enlarged. -/
+lemma mono (h : ntm.Runs c c' t) (ht : t ≤ t') : ntm.Runs c c' t' :=
+  let ⟨p, hhead, hlast, hlen⟩ := h
+  ⟨p, hhead, hlast, hlen.trans ht⟩
+
+end Runs
+
 /-! ### Runs within given cells -/
 
 /-- `ntm.RunsWithin S c c' t`: `ntm` has a run path from `c` to `c'` of at most `t` steps on which
@@ -199,36 +225,11 @@ lemma single (h : ntm.Step c c') (hc : ∀ i, c.workTapePos i ∈ S i)
     (hc' : ∀ i, c'.workTapePos i ∈ S i) : ntm.RunsWithin S c c' 1 :=
   (refl hc).tail h hc'
 
-/-- Configurations linked by steps form a run. -/
-lemma of_forall_step (C : ℕ → Cfg k Symbol State input) {n : ℕ}
-    (hstep : ∀ j < n, ntm.Step (C j) (C (j + 1)))
-    (hC : ∀ j ≤ n, ∀ i, (C j).workTapePos i ∈ S i) : ntm.RunsWithin S (C 0) (C n) n := by
-  induction n with
-  | zero => exact .refl (hC 0 le_rfl)
-  | succ n ih =>
-    exact (ih (fun j hj => hstep j (by lia)) fun j hj => hC j (by lia)).tail
-      (hstep n n.lt_succ_self) (hC (n + 1) le_rfl)
-
-/-- Runs compose, and their step bounds add. -/
-lemma trans (h : ntm.RunsWithin S c c' t) (h' : ntm.RunsWithin S c' c'' t') :
-    ntm.RunsWithin S c c'' (t + t') := by
-  obtain ⟨p, rfl, rfl, ht, hp⟩ := h
-  obtain ⟨q, hq, rfl, ht', hq'⟩ := h'
-  exact ⟨p.smash q hq.symm, by simp, by simp, by simp; lia, fun d hd =>
-    (RelSeries.mem_or_mem_of_mem_smash hd).elim (hp d) (hq' d)⟩
-
 /-- The cells and the step bound of a run can be enlarged. -/
 lemma mono (h : ntm.RunsWithin S c c' t) (hS : ∀ i, S i ⊆ S' i) (ht : t ≤ t') :
     ntm.RunsWithin S' c c' t' :=
   let ⟨p, hhead, hlast, hlen, hp⟩ := h
   ⟨p, hhead, hlast, hlen.trans ht, fun d hd i => hS i (hp d hd i)⟩
-
-/-- A step followed by a run is a run of one more step. -/
-lemma head (hstep : ntm.Step c c') (hc : ∀ i, c.workTapePos i ∈ S i)
-    (h : ntm.RunsWithin S c' c'' t) : ntm.RunsWithin S c c'' (t + 1) := by
-  obtain ⟨p, rfl, rfl, ht, hp⟩ := h
-  exact ((single hstep hc (hp _ p.head_mem)).trans ⟨p, rfl, rfl, ht, hp⟩).mono
-    (fun _ => subset_rfl) (by lia)
 
 /-- A step-preserving map of configurations maps a run to a run. -/
 lemma map {T : Fin k' → Finset ℤ} (h : ntm.RunsWithin S c c' t)

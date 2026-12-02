@@ -49,18 +49,25 @@ def markHeads (k : ℕ) (s : Option Symbol) : MultiTapeTM (k + k) Symbol Unit :=
     Action.withHelpers ⟨0, fun _ => (none, 0), none, none⟩ fun i =>
       some (s.map (work (Fin.natAdd k i)).getD)
 
+/-- **The step of `markHeads`.** On a configuration with helper tapes, it marks the helper cell
+under each head and halts. -/
+theorem step_markHeads (s : Option Symbol) (c : Cfg k Symbol State input)
+    (helpers : Fin k → ℤ → Option Symbol) :
+    (markHeads k s).step ((c.withHelpers helpers).withState (some ())) =
+      (c.withHelpers fun i => markCell s (helpers i) (c.workTapePos i)).withState none := by
+  rw [show (c.withHelpers helpers).withState (some ()) = (c.withState (some ())).withHelpers helpers
+    from rfl, step_of_state rfl, markHeads, tr_ofTr, Cfg.workTapeSymbols_withHelpers,
+    Action.apply_withHelpers]
+  refine Cfg.ext rfl ?_ ?_ ?_ ?_ <;> simp [Action.apply, Cfg.withState, markCell]
+
 /-- **The run of `markHeads`.** Started on a configuration with helper tapes, it halts after one
 step, having marked the helper cell under each head. -/
 theorem runsWithin_markHeads (s : Option Symbol) (c : Cfg k Symbol State input)
     (helpers : Fin k → ℤ → Option Symbol) {S : Fin k → Finset ℤ}
     (hS : ∀ i, c.workTapePos i ∈ S i) :
     (markHeads k s).RunsWithin (Fin.append S S) ((c.withHelpers helpers).withState (some ()))
-      ((c.withHelpers fun i => markCell s (helpers i) (c.workTapePos i)).withState none) 1 := by
+      ((c.withHelpers fun i => markCell s (helpers i) (c.workTapePos i)).withState none) 1 :=
   have hS' := Cfg.workTapePos_withHelpers_mem hS helpers
-  refine .single (step_iff.mpr ?_) hS' hS'
-  rw [show (c.withHelpers helpers).withState (some ()) = (c.withState (some ())).withHelpers helpers
-    from rfl, step_of_state rfl, markHeads, tr_ofTr, Cfg.workTapeSymbols_withHelpers,
-    Action.apply_withHelpers]
-  refine Cfg.ext rfl ?_ ?_ ?_ ?_ <;> simp [Action.apply, Cfg.withState, markCell]
+  .single (step_iff.mpr (step_markHeads s c helpers)) hS' hS'
 
 end Turing.MultiTapeTM

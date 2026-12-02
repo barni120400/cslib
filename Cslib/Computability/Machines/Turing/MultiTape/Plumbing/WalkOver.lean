@@ -26,8 +26,8 @@ marked while the others are cleaned.
 * `Turing.MultiTapeTM.walkOver`: the machine.
 * `Turing.MultiTapeTM.WalkOver.step_move` and `Turing.MultiTapeTM.WalkOver.step_stop`: its step
   on a cell it walks over, and on the cell it halts on.
-* `Turing.MultiTapeTM.runsWithin_walkOver_right` and `Turing.MultiTapeTM.runsWithin_walkOver_left`:
-  its run from cell `x` to cell `y` when it does not erase.
+* `Turing.MultiTapeTM.runs_walkOver_right` and `Turing.MultiTapeTM.runs_walkOver_left`: its run
+  from cell `x` to cell `y` when it does not erase.
 -/
 
 @[expose] public section
@@ -88,50 +88,40 @@ open WalkOver
 /-- **The run of `walkOver` to the right.** If the cells `x, …, y - 1` are walked over and cell `y`
 is not, the machine started on cell `x` halts on cell `y` after `y - x + 1` steps. Without erasing,
 it leaves the tapes as they are. -/
-theorem runsWithin_walkOver_right (marked : Bool) (ip : Fin (input.length + 2))
-    (tape helper : ℤ → Option Symbol) (out : List Symbol) {x y : ℤ} (hxy : x ≤ y) {S : Finset ℤ}
+theorem runs_walkOver_right (marked : Bool) (ip : Fin (input.length + 2))
+    (tape helper : ℤ → Option Symbol) (out : List Symbol) {x y : ℤ} (hxy : x ≤ y)
     (hwalk : ∀ z ∈ Finset.Ico x y, (helper z).isSome = marked)
-    (hstop : (helper y).isSome ≠ marked) (hS : Finset.Icc x y ⊆ S) :
-    (walkOver 1 marked).RunsWithin (Fin.append (fun _ => S) fun _ => S)
+    (hstop : (helper y).isSome ≠ marked) :
+    (walkOver 1 marked).Runs
       (Cfg.withHelpers ⟨some (), ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper)
       (Cfg.withHelpers ⟨none, ip, fun _ => tape, fun _ => y, out⟩ fun _ => helper)
       ((y - x).toNat + 1) := by
-  have hpos (q : Option Unit) {z : ℤ} (hz : z ∈ Finset.Icc x y) :=
-    Cfg.workTapePos_withHelpers_mem (S := fun _ => S)
-      (c := (⟨q, ip, fun _ => tape, fun _ => z, out⟩ : Cfg 1 Symbol Unit input))
-      (fun _ => hS hz) fun _ => helper
   induction hn : (y - x).toNat generalizing x with
   | zero =>
     obtain rfl : x = y := by lia
-    exact .single (step_iff.mpr (step_stop hstop)) (hpos _ (by simp)) (hpos _ (by simp))
+    exact .single (step_iff.mpr (step_stop hstop))
   | succ n ih =>
-    exact (ih (x := x + 1) (by lia) (fun z hz => hwalk z (by simp at hz ⊢; lia))
-      (fun z hz => hS (by simp at hz ⊢; lia)) (fun q z hz => hpos q (by simp at hz ⊢; lia))
-      (by lia)).head (step_iff.mpr (step_move (hwalk x (by simp; lia)))) (hpos _ (by simp; lia))
+    exact (ih (x := x + 1) (by lia) (fun z hz => hwalk z (by simp at hz ⊢; lia)) (by lia)).head
+      (step_iff.mpr (step_move (hwalk x (by simp; lia))))
 
 /-- **The run of `walkOver` to the left.** If the cells `y + 1, …, x` are walked over and cell `y`
 is not, the machine started on cell `x` halts on cell `y` after `x - y + 1` steps. Without erasing,
 it leaves the tapes as they are. -/
-theorem runsWithin_walkOver_left (marked : Bool) (ip : Fin (input.length + 2))
-    (tape helper : ℤ → Option Symbol) (out : List Symbol) {x y : ℤ} (hyx : y ≤ x) {S : Finset ℤ}
+theorem runs_walkOver_left (marked : Bool) (ip : Fin (input.length + 2))
+    (tape helper : ℤ → Option Symbol) (out : List Symbol) {x y : ℤ} (hyx : y ≤ x)
     (hwalk : ∀ z ∈ Finset.Ioc y x, (helper z).isSome = marked)
-    (hstop : (helper y).isSome ≠ marked) (hS : Finset.Icc y x ⊆ S) :
-    (walkOver (-1) marked).RunsWithin (Fin.append (fun _ => S) fun _ => S)
+    (hstop : (helper y).isSome ≠ marked) :
+    (walkOver (-1) marked).Runs
       (Cfg.withHelpers ⟨some (), ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper)
       (Cfg.withHelpers ⟨none, ip, fun _ => tape, fun _ => y, out⟩ fun _ => helper)
       ((x - y).toNat + 1) := by
-  have hpos (q : Option Unit) {z : ℤ} (hz : z ∈ Finset.Icc y x) :=
-    Cfg.workTapePos_withHelpers_mem (S := fun _ => S)
-      (c := (⟨q, ip, fun _ => tape, fun _ => z, out⟩ : Cfg 1 Symbol Unit input))
-      (fun _ => hS hz) fun _ => helper
   induction hn : (x - y).toNat generalizing x with
   | zero =>
     obtain rfl : x = y := by lia
-    exact .single (step_iff.mpr (step_stop hstop)) (hpos _ (by simp)) (hpos _ (by simp))
+    exact .single (step_iff.mpr (step_stop hstop))
   | succ n ih =>
     exact (ih (x := x + (-1 : SignType)) (by simp; lia)
-      (fun z hz => hwalk z (by simp at hz ⊢; lia)) (fun z hz => hS (by simp at hz ⊢; lia))
-      (fun q z hz => hpos q (by simp at hz ⊢; lia)) (by simp; lia)).head
-      (step_iff.mpr (step_move (hwalk x (by simp; lia)))) (hpos _ (by simp; lia))
+      (fun z hz => hwalk z (by simp at hz ⊢; lia)) (by simp; lia)).head
+      (step_iff.mpr (step_move (hwalk x (by simp; lia))))
 
 end Turing.MultiTapeTM

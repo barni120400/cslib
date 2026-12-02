@@ -47,6 +47,21 @@ lemma Step.workTapes_eq_of_ne {c c' : Cfg k Symbol State input} (h : ntm.Step c 
 
 namespace RunPath
 
+/-- Along a run path, a head is never further from the cell it starts on than the length of the
+path. -/
+lemma abs_workTapePos_sub_le_length (p : ntm.RunPath input) {d : Cfg k Symbol State input}
+    (hd : d ∈ p) (i : Fin k) : |d.workTapePos i - p.head.workTapePos i| ≤ p.length := by
+  induction p using RelSeries.inductionOn' generalizing d with
+  | singleton c =>
+    obtain ⟨_, rfl⟩ := hd
+    simp [RelSeries.singleton, RelSeries.head]
+  | snoc p c h ih =>
+    rw [RelSeries.head_snoc, RelSeries.snoc_length, Nat.cast_add, Nat.cast_one]
+    rcases RelSeries.mem_snoc.mp hd with hd | rfl
+    · exact (ih hd).trans (by lia)
+    · exact (abs_sub_le _ (p.last.workTapePos i) _).trans
+        (add_comm (1 : ℤ) _ ▸ add_le_add (Step.workTapePos_le h i) (ih p.last_mem))
+
 /-- Every position between the first and the last position of a head along a path is visited,
 since the head moves by at most one cell per step. -/
 lemma uIcc_workTapePos_subset_visitedByTapeHead (p : ntm.RunPath input) (i : Fin k) :
@@ -116,5 +131,14 @@ lemma inWindow_of_space_le {p : ntm.RunPath input} {s : ℕ} (h0 : ∀ i, p.head
     (Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)).trans hs
 
 end RunPath
+
+/-- **Cells from time.** A run of at most `t` steps stays within `t` cells of the cells its heads
+start on. -/
+theorem Runs.runsWithin {c c' : Cfg k Symbol State input} {t : ℕ} (h : ntm.Runs c c' t) :
+    ntm.RunsWithin (fun i => Finset.Icc (c.workTapePos i - t) (c.workTapePos i + t)) c c' t := by
+  obtain ⟨p, rfl, rfl, ht⟩ := h
+  refine ⟨p, rfl, rfl, ht, fun d hd i => Finset.mem_Icc.mpr ?_⟩
+  have := abs_le.mp (p.abs_workTapePos_sub_le_length hd i)
+  lia
 
 end Turing.MultiTapeNTM
