@@ -32,6 +32,13 @@ noncomputable def cleanAll (k : ℕ) (mark : Symbol) :
     MultiTapeTM (k + k) Symbol (SeqAllState ((((Unit ⊕ Unit) ⊕ Unit) ⊕ Unit) ⊕ Unit) k) :=
   seqAll k fun i => (cleanPair mark).extendTapes (pairEmb i)
 
+/-- Replacing entry `i` by `b`, in a tuple whose entries before `i` are `b`. -/
+private lemma update_ite_lt {α : Type*} (f : Fin k → α) (b : α) (i : Fin k) :
+    Function.update (fun j : Fin k => if j < i then b else f j) i b =
+      fun j : Fin k => if (j : ℕ) < i + 1 then b else f j := by
+  funext j
+  grind [Function.update_apply]
+
 /-- **The run of `cleanAll`.** Started with each helper tape `i` marking the cells `V i`, an
 interval `l i, …, r i` that contains cell `0`, the head and every non-blank cell of work tape `i`,
 the machine halts with all tapes blank and all heads on cell `0`. Its heads stay within
@@ -47,22 +54,16 @@ theorem runsWithin_cleanAll (hmo : mark ≠ origin) (c : Cfg k Symbol State inpu
       (Cfg.withHelpers ⟨none, c.inputPos, fun _ _ => none, fun _ => 0, c.output⟩ fun _ _ => none)
       (∑ i, (3 * (V i).card + 6) + 1) := by
   simp only [hV] at h0 hpos htape ⊢
-  -- the pairs before `j`, and the configuration in which they are clean
-  let s (j : ℕ) : Finset (Fin k) := {i | (i : ℕ) < j}
-  have hs (i : Fin k) : s (i + 1) = insert i (s i) := by
-    ext j
-    simp only [s, Finset.mem_filter_univ, Finset.mem_insert, Fin.ext_iff]
-    lia
-  have hi (i : Fin k) : i ∉ s i := by simp [s]
+  -- the configuration in which the pairs before `j` are clean
   let B (j : ℕ) : Cfg k Symbol Unit input :=
-    ⟨none, c.inputPos, (s j).piecewise (fun _ _ => none) c.workTapes,
-      (s j).piecewise (fun _ => 0) c.workTapePos, c.output⟩
-  let H (j : ℕ) : Fin k → ℤ → Option Symbol :=
-    (s j).piecewise (fun _ _ => none) fun i => markedTape mark origin (Finset.Icc (l i) (r i))
+    ⟨none, c.inputPos, fun i => if (i : ℕ) < j then fun _ => none else c.workTapes i,
+      fun i => if (i : ℕ) < j then 0 else c.workTapePos i, c.output⟩
+  let H (j : ℕ) (i : Fin k) : ℤ → Option Symbol :=
+    if (i : ℕ) < j then fun _ => none else markedTape mark origin (Finset.Icc (l i) (r i))
   have hB (j : ℕ) (i : Fin k) : (B j).workTapePos i ∈ Finset.Icc (l i - 1) (r i + 1) := by
-    have h0 := h0 i
-    have hpos := hpos i
-    simp only [B, Finset.piecewise, Finset.mem_Icc] at h0 hpos ⊢
+    have := h0 i
+    have := hpos i
+    simp only [B, Finset.mem_Icc] at *
     split_ifs <;> lia
   have h := runsWithin_seqAll (fun i => (cleanPair mark).extendTapes (pairEmb i))
     (fun j => (B j).withHelpers (H j)) (fun i => 3 * (Finset.Icc (l i) (r i)).card + 6)
@@ -70,18 +71,11 @@ theorem runsWithin_cleanAll (hmo : mark ≠ origin) (c : Cfg k Symbol State inpu
       Finset.Icc (l i - 1) (r i + 1))
     (fun i => by
       have h := runsWithin_extendTapes_pairEmb i ((B i).withState (some (cleanPair mark).q₀)) (H i)
-        (S := fun i => Finset.Icc (l i - 1) (r i + 1)) (q := none) (ip := c.inputPos)
-        (tape := fun _ => none) (helper := fun _ => none) (x := 0) (out := c.output)
-        (by simpa [B, H, hi, Cfg.withState] using
-          runsWithin_cleanPair hmo (h0 i) (hpos i) (htape i)) (hB i)
-      simp only [B, H] at h ⊢
-      rw [hs i]
-      simpa [Finset.piecewise_insert, Cfg.withHelpers, Cfg.withState] using h)
+        (S := fun i => Finset.Icc (l i - 1) (r i + 1))
+        (by simpa [B, H, Cfg.withState] using runsWithin_cleanPair hmo (h0 i) (hpos i) (htape i))
+        (hB i)
+      simpa [B, H, update_ite_lt, Cfg.withHelpers, Cfg.withState] using h)
     (Cfg.workTapePos_withHelpers_mem (hB 0) _)
-  have hs0 : s 0 = ∅ := Finset.ext fun i => by simp [s]
-  have hsk : s k = Finset.univ := Finset.ext fun i => by simp [s]
-  simp only [B, H] at h
-  rw [hs0, hsk] at h
-  simpa [cleanAll, Cfg.withHelpers, Cfg.withState] using h
+  simpa [B, H, cleanAll, Cfg.withHelpers, Cfg.withState] using h
 
 end Turing.MultiTapeTM

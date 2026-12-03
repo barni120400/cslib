@@ -92,29 +92,16 @@ theorem runsWithin_cleanPair (hmo : mark ≠ origin) (h0 : 0 ∈ Finset.Icc l r)
       (pairCfg (some (cleanPair mark).q₀) ip tape (markedTape mark origin (Finset.Icc l r)) x out)
       (pairCfg none ip (fun _ => none) (fun _ => none) 0 out) (3 * (Finset.Icc l r).card + 6) := by
   simp only [Finset.mem_Icc] at h0 hx htape
-  -- 1. right over the marked cells, to the first cell after them
-  have h₁ := runsWithin_walkOver_right (ip := ip) (tape := tape) (out := out) true
-    (helper := markedTape mark origin (Finset.Icc l r)) (x := x) (y := r + 1) (a := l - 1)
-    (b := r + 1) (by lia) (fun z _ _ => by simp [isSome_markedTape]; lia)
-    (by simp [isSome_markedTape]; lia) (by lia) le_rfl
-  -- 2. back onto the last marked cell
-  have h₂ := runsWithin_walkOver_left (ip := ip) (tape := tape) (out := out) false
-    (helper := markedTape mark origin (Finset.Icc l r)) (x := r + 1) (y := r) (a := l - 1)
-    (b := r + 1) (by lia) (fun z _ _ => by simp [isSome_markedTape]; lia)
-    (by simp [isSome_markedTape]; lia) (by lia) le_rfl
-  -- 3. left over the marked cells, cleaning them: only the symbol on cell `0` is left
-  have h₃ := runsWithin_walkOver_clean (ip := ip) (out := out) (a := l - 1) (b := r + 1) hmo
-    (by lia) (by lia) htape le_rfl (by lia)
-  -- 4. right over the blank cells, to cell `0`
-  have h₄ := runsWithin_walkOver_right (ip := ip) (tape := fun _ => none) (out := out) false
-    (helper := markedTape mark origin ∅) (x := l - 1) (y := 0) (a := l - 1) (b := r + 1) (by lia)
-    (fun z _ _ => by simp [isSome_markedTape]; lia) (by simp [isSome_markedTape]) le_rfl (by lia)
-  -- 5. erase the symbol on cell `0`
-  have h₅ := runsWithin_markHeads_pair (ip := ip) (tape := fun _ => none) (out := out)
-    (helper := markedTape mark origin ∅) (x := 0) (S := Finset.Icc (l - 1) (r + 1)) none
-    (by simp; lia)
-  rw [markCell_none_markedTape_empty] at h₅
-  exact (runsWithin_seq (runsWithin_seq (runsWithin_seq (runsWithin_seq h₁ rfl h₂) rfl h₃) rfl h₄)
-    rfl h₅).mono (fun _ => subset_rfl) (by rw [Int.card_Icc]; lia)
+  -- the five steps, in the order of `cleanPair`; the symbol on cell `0` is erased last
+  have h := runsWithin_seq (runsWithin_seq (runsWithin_seq (runsWithin_seq
+    (runsWithin_walkOver_right (ip := ip) (tape := tape) (out := out) (a := l - 1) (b := r + 1)
+      (helper := markedTape mark origin (Finset.Icc l r)) (x := x) (y := r + 1) true ?_ ?_ ?_ ?_ ?_)
+    rfl (runsWithin_walkOver_left (y := r) false ?_ ?_ ?_ ?_ ?_))
+    rfl (runsWithin_walkOver_clean (l := l) hmo ?_ ?_ htape ?_ ?_))
+    rfl (runsWithin_walkOver_right (y := 0) false ?_ ?_ ?_ ?_ ?_))
+    rfl (runsWithin_markHeads_pair none ?_)
+  · rw [markCell_none_markedTape_empty] at h
+    exact h.mono (fun _ => subset_rfl) (by rw [Int.card_Icc]; lia)
+  all_goals grind [isSome_markedTape]
 
 end Turing.MultiTapeTM
