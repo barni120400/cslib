@@ -83,6 +83,13 @@ lemma markCell_origin (mark origin : Symbol) :
   funext z
   simp [markCell, markedTape, Function.update_apply]
 
+/-- Erasing cell `0` of the helper tape that marks no cell leaves a blank tape. -/
+@[simp]
+lemma markCell_none_markedTape_empty (mark origin : Symbol) :
+    markCell none (markedTape mark origin ∅) 0 = fun _ => none := by
+  funext z
+  by_cases hz : z = 0 <;> simp [markCell, markedTape, hz]
+
 /-- Marking a cell of a helper tape adds the cell to the cells it marks. -/
 lemma markCell_markedTape (mark origin : Symbol) (V : Finset ℤ) (x : ℤ) :
     markCell (some mark) (markedTape mark origin V) x = markedTape mark origin (insert x V) := by
