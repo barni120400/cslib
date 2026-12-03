@@ -153,6 +153,19 @@ public lemma embed_eq_of_forall_embed (e : Fin k ↪ Fin k') (cfg : Cfg k Symbol
   refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> simp only [embed] <;>
     cases h : partialInv e l <;> grind
 
+/-- The part of a configuration on the tapes selected by `e`. -/
+@[expose, simps]
+public def restrict (e : Fin k ↪ Fin k') (cfg : Cfg k' Symbol State input) :
+    Cfg k Symbol State input :=
+  ⟨cfg.state, cfg.inputPos, fun j => cfg.workTapes (e j), fun j => cfg.workTapePos (e j),
+    cfg.output⟩
+
+/-- A configuration is its part on the tapes selected by `e`, placed back. -/
+@[simp]
+public lemma embed_restrict (e : Fin k ↪ Fin k') (cfg : Cfg k' Symbol State input) :
+    embed e (restrict e cfg) cfg.workTapes cfg.workTapePos = cfg :=
+  embed_eq_of_forall_embed _ _ (fun _ => rfl) fun _ => rfl
+
 /-- `embed` as a homomorphism of step relations: each step `c → c'` of `tm` becomes the step
 `embed c → embed c'` of the reindexed machine, so a run path of `tm` maps to a run path of the
 reindexed machine, with the extra tapes held fixed. `Follows.stepHom` builds it, since `embed`
@@ -205,6 +218,17 @@ public theorem runsWithin_extendTapes {tm : MultiTapeTM k Symbol State} (e : Fin
     · obtain ⟨j, rfl⟩ := hl
       simpa using hS j (hd j)
     · simpa [hl] using hT l hl
+
+/-- **A run on some of the tapes.** A run of `tm` from the part of a configuration on the tapes
+selected by `e` is a run of `tm.extendTapes e` from the configuration, with the result placed back
+on those tapes. -/
+public theorem runsWithin_extendTapes_restrict {tm : MultiTapeTM k Symbol State}
+    (e : Fin k ↪ Fin k') (cfg : Cfg k' Symbol State input) {c' : Cfg k Symbol State input}
+    {S : Fin k → Finset ℤ} {T : Fin k' → Finset ℤ} {t : ℕ}
+    (h : tm.RunsWithin S (restrict e cfg) c' t) (hS : ∀ j, S j ⊆ T (e j))
+    (hT : ∀ l, cfg.workTapePos l ∈ T l) :
+    (tm.extendTapes e).RunsWithin T cfg (embed e c' cfg.workTapes cfg.workTapePos) t := by
+  simpa using runsWithin_extendTapes e h cfg.workTapes cfg.workTapePos hS fun l _ => hT l
 
 end Space
 
