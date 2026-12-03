@@ -86,23 +86,21 @@ started on work tape `i` and helper tape `i` of a configuration with helper tape
 `tm.extendTapes (pairEmb i)` from that configuration. It replaces pair `i` and leaves the other
 tapes and heads as they are. -/
 theorem runsWithin_extendTapes_pairEmb {tm : MultiTapeTM (1 + 1) Symbol State} (i : Fin k)
-    (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol)
-    {c₁ : Cfg 1 Symbol State input} {helper₁ : Fin 1 → ℤ → Option Symbol} {t : ℕ}
-    {S : Fin k → Finset ℤ}
-    (h : tm.RunsWithin (Fin.append (fun _ => S i) fun _ => S i)
-      (Cfg.withHelpers ⟨c.state, c.inputPos, fun _ => c.workTapes i, fun _ => c.workTapePos i,
-        c.output⟩ fun _ => helpers i) (c₁.withHelpers helper₁) t)
+    (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol) {q : Option State}
+    {ip : Fin (input.length + 2)} {tape helper : ℤ → Option Symbol} {x : ℤ} {out : List Symbol}
+    {t : ℕ} {S : Fin k → Finset ℤ}
+    (h : tm.RunsWithin (fun _ => S i)
+      (pairCfg c.state c.inputPos (c.workTapes i) (helpers i) (c.workTapePos i) c.output)
+      (pairCfg q ip tape helper x out) t)
     (hS : ∀ j, c.workTapePos j ∈ S j) :
     (tm.extendTapes (pairEmb i)).RunsWithin (Fin.append S S) (c.withHelpers helpers)
-      (Cfg.withHelpers
-        ⟨c₁.state, c₁.inputPos, Function.update c.workTapes i (c₁.workTapes 0),
-          Function.update c.workTapePos i (c₁.workTapePos 0), c₁.output⟩
-        (Function.update helpers i (helper₁ 0))) t := by
+      (Cfg.withHelpers ⟨q, ip, Function.update c.workTapes i tape,
+        Function.update c.workTapePos i x, out⟩ (Function.update helpers i helper)) t := by
   have h := runsWithin_extendTapes (pairEmb i) h (c.withHelpers helpers).workTapes
     (c.withHelpers helpers).workTapePos (T := Fin.append S S)
     (by simp [Fin.forall_fin_two, pairEmb_zero, pairEmb_one])
     fun l _ => Cfg.workTapePos_withHelpers_mem hS helpers l
-  rw [embed_pairEmb, embed_pairEmb] at h
+  rw [pairCfg, pairCfg, embed_pairEmb, embed_pairEmb] at h
   simpa using h
 
 end Turing.MultiTapeTM
