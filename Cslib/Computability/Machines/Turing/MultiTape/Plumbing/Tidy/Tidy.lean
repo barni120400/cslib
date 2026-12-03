@@ -64,14 +64,12 @@ theorem runsWithin_tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State
       (wordsCfg input (some (tidy tm mark origin).q₀) (fun _ => []) [])
       (wordsCfg input none (fun _ => []) p.last.output)
       (2 * p.length + 3 * p.space + 6 * k + 5) := by
-  have hmem (d : Cfg k Symbol State input) (hd : d ∈ p) (i : Fin k) :
-      d.workTapePos i ∈ p.visitedByTapeHead i := p.mem_visitedByTapeHead.mpr ⟨d, hd, rfl⟩
-  have h0 (i : Fin k) : 0 ∈ p.visitedByTapeHead i := by simpa [hhead] using hmem _ p.head_mem i
+  have h0 (i : Fin k) : 0 ∈ p.visitedByTapeHead i := by
+    simpa [hhead] using p.mem_visitedByTapeHead.mpr ⟨_, p.head_mem, rfl⟩
   have hS (i : Fin k) : p.visitedByTapeHead i ⊆ Finset.Icc (l i - 1) (r i + 1) :=
     hV i ▸ Finset.Icc_subset_Icc (by lia) (by lia)
   have h₁ := runsWithin_track tm mark origin hhead hlast
-  have h₂ := runsWithin_cleanAll hmo p.last l r hV h0 (hmem _ p.last_mem) fun i z hz =>
-    p.mem_visitedByTapeHead_of_workTapes_ne (by rw [hhead]; exact hz)
+  have h₂ := runsWithin_cleanAll hmo hhead l r hV
   have h₃ := runsWithin_rewindInput
     (S := Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1)) fun i =>
       Finset.Icc (l i - 1) (r i + 1))
