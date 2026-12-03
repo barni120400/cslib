@@ -6,7 +6,7 @@ Authors: Aviv Bar Natan
 
 module
 
-public import Cslib.Computability.Machines.Turing.MultiTape.Configuration
+public import Cslib.Computability.Machines.Turing.MultiTape.Deterministic
 public import Cslib.Foundations.Data.Fin.Tuple
 
 /-!
@@ -28,6 +28,8 @@ Work tape `i` is tape `Fin.castAdd k i` and its helper tape is tape `Fin.natAdd 
 
 * `Turing.Action.apply_withHelpers`: such an action acts on such a configuration as the action acts
   on the configuration, and it writes on the helper cells under the heads.
+* `Turing.pairCfg` and `Turing.pairAction`: the configuration of one work tape with its helper
+  tape, and an action on it, with `Turing.pairAction_apply` and `Turing.MultiTapeTM.step_pairCfg`.
 -/
 
 @[expose] public section
@@ -87,5 +89,59 @@ lemma Action.apply_withHelpers (a : Action k Symbol State) (write : Fin k → Op
   refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> cases l using Fin.addCases with
   | left i => simp [Action.apply]
   | right i => cases h : write i <;> simp [Action.apply, h]
+
+/-! ### One work tape with its helper tape -/
+
+section Pair
+
+variable {q q' : Option State} {ip : Fin (input.length + 2)} {tape helper : ℤ → Option Symbol}
+  {x : ℤ} {out : List Symbol}
+
+/-- The configuration of one work tape with its helper tape: the tapes hold `tape` and `helper`
+and both heads are on cell `x`. -/
+def pairCfg (q : Option State) (ip : Fin (input.length + 2)) (tape helper : ℤ → Option Symbol)
+    (x : ℤ) (out : List Symbol) : Cfg (1 + 1) Symbol State input :=
+  Cfg.withHelpers ⟨q, ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper
+
+/-- The action on one work tape with its helper tape that writes `w` and `h` on the two cells under
+the heads, moves both heads by `d` and goes to state `q`. It leaves the input head and the output
+as they are. -/
+def pairAction (w h : Option (Option Symbol)) (d : SignType) (q : Option State) :
+    Action (1 + 1) Symbol State :=
+  Action.withHelpers ⟨0, fun _ => (w, d), none, q⟩ fun _ => h
+
+/-- The heads read the two cells on cell `x`. -/
+@[simp]
+lemma workTapeSymbols_pairCfg : (pairCfg q ip tape helper x out).workTapeSymbols =
+    Fin.append (fun _ => tape x) fun _ => helper x :=
+  Cfg.workTapeSymbols_withHelpers
+
+/-- Both heads of a pair are on cell `x`. -/
+@[simp]
+lemma pairCfg_workTapePos (j : Fin (1 + 1)) :
+    (pairCfg q ip tape helper x out).workTapePos j = x := by
+  simp [pairCfg]
+
+/-- A pair action writes on the two cells under the heads and moves both heads. -/
+@[simp]
+lemma pairAction_apply {w h : Option (Option Symbol)} {d : SignType} :
+    (pairAction w h d q').apply (pairCfg q ip tape helper x out) =
+      pairCfg q' ip (w.elim tape (Function.update tape x))
+        (h.elim helper (Function.update helper x)) (x + d) out := by
+  rw [pairAction, pairCfg, Action.apply_withHelpers, pairCfg]
+  congr 1
+  refine Cfg.ext rfl ?_ ?_ rfl ?_ <;> cases w <;> simp [Action.apply]
+
+/-- The step of a machine on one work tape with its helper tape: the action that its transition
+function gives for the two cells under the heads. -/
+@[simp]
+theorem MultiTapeTM.step_pairCfg (tm : MultiTapeTM (1 + 1) Symbol State) (q : State) :
+    tm.step (pairCfg (some q) ip tape helper x out) =
+      (tm.tr q (pairCfg (some q) ip tape helper x out).inputSymbol
+        (Fin.append (fun _ => tape x) fun _ => helper x)).apply
+        (pairCfg (some q) ip tape helper x out) := by
+  rw [MultiTapeTM.step_of_state rfl, workTapeSymbols_pairCfg]
+
+end Pair
 
 end Turing
