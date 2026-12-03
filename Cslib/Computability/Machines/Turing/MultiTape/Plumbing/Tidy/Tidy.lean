@@ -45,7 +45,7 @@ variable {k : ℕ} {Symbol State : Type*} {mark origin : Symbol}
 /-- `tm` made tidy: it runs `tm` while tracking the cells its heads visit, then blanks all work
 tapes and returns their heads to cell `0`, and finally rewinds the input head. -/
 noncomputable def tidy (tm : MultiTapeTM k Symbol State) (mark origin : Symbol) :
-    MultiTapeTM (k + k) Symbol ((((Unit ⊕ State) ⊕ Unit) ⊕
+    MultiTapeTM (k + k) Symbol (((Unit ⊕ (State ⊕ Unit)) ⊕
       SeqAllState ((((Unit ⊕ Unit) ⊕ Unit) ⊕ Unit) ⊕ Unit) k) ⊕ RewindState) :=
   ((track tm mark origin).seq (cleanAll k mark)).seq
     ((rewindInput Symbol).extendTapes (noTapes (k + k)))

@@ -128,6 +128,13 @@ lemma visitedByTapeHead_snoc (p : ntm.RunPath input) (c : Cfg k Symbol State inp
   ext z
   simp [RelSeries.mem_snoc, or_and_right, exists_or, eq_comm, or_comm]
 
+/-- A path with a configuration prepended visits its head positions as well. -/
+lemma visitedByTapeHead_cons (p : ntm.RunPath input) (c : Cfg k Symbol State input)
+    (h : ntm.Step c p.head) (i : Fin k) :
+    visitedByTapeHead (p.cons c h) i = insert (c.workTapePos i) (p.visitedByTapeHead i) := by
+  ext z
+  simp [mem_visitedByTapeHead, ← RelSeries.mem_toList, RelSeries.toList_cons, eq_comm]
+
 /-! ### Windows -/
 
 /-- Every head stays within the window `[-s, s]` along the path. -/
