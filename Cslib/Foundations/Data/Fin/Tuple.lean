@@ -42,6 +42,14 @@ theorem append_one_zero (a b : Fin 1 → α) : append a b 0 = a 0 :=
 theorem append_one_one (a b : Fin 1 → α) : append a b 1 = b 0 :=
   rfl
 
+/-- Appending two constant tuples with the same value gives a constant tuple. -/
+@[simp]
+theorem append_const (a : α) : append (fun _ : Fin m => a) (fun _ : Fin n => a) = fun _ => a := by
+  funext j
+  cases j using addCases with
+  | left i => exact append_left _ _ i
+  | right i => exact append_right _ _ i
+
 /-- Post-composition commutes with `Fin.append`. -/
 theorem comp_append (f : α → β) (a : Fin m → α) (b : Fin n → α) :
     f ∘ append a b = append (f ∘ a) (f ∘ b) := by

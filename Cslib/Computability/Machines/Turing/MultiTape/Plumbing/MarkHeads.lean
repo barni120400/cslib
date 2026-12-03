@@ -61,6 +61,14 @@ theorem runsWithin_markHeads (s : Option Symbol) (c : Cfg k Symbol State input)
   rw [show (c.withHelpers helpers).withState (some ()) = (c.withState (some ())).withHelpers helpers
     from rfl, step_of_state rfl, markHeads, tr_ofTr, Cfg.workTapeSymbols_withHelpers,
     Action.apply_withHelpers]
-  refine Cfg.ext rfl ?_ ?_ ?_ ?_ <;> simp [Action.apply, Cfg.withState, markCell]
+  simp [Action.apply, Cfg.withState, Cfg.withHelpers, markCell]
+
+/-- The run of `markHeads` on one work tape with its helper tape. -/
+theorem runsWithin_markHeads_pair (s : Option Symbol) {ip : Fin (input.length + 2)}
+    {tape helper : ℤ → Option Symbol} {x : ℤ} {out : List Symbol} {S : Finset ℤ} (hx : x ∈ S) :
+    (markHeads 1 s).RunsWithin (fun _ => S) (pairCfg (some ()) ip tape helper x out)
+      (pairCfg none ip tape (markCell s helper x) x out) 1 :=
+  (runsWithin_markHeads s ⟨none, ip, fun _ => tape, fun _ => x, out⟩ (fun _ => helper)
+    (S := fun _ => S) fun _ => hx).mono (fun j => by simp) le_rfl
 
 end Turing.MultiTapeTM
