@@ -199,16 +199,6 @@ lemma single (h : ntm.Step c c') (hc : ∀ i, c.workTapePos i ∈ S i)
     (hc' : ∀ i, c'.workTapePos i ∈ S i) : ntm.RunsWithin S c c' 1 :=
   (refl hc).tail h hc'
 
-/-- Configurations linked by steps form a run. -/
-lemma of_forall_step (C : ℕ → Cfg k Symbol State input) {n : ℕ}
-    (hstep : ∀ j < n, ntm.Step (C j) (C (j + 1)))
-    (hC : ∀ j ≤ n, ∀ i, (C j).workTapePos i ∈ S i) : ntm.RunsWithin S (C 0) (C n) n := by
-  induction n with
-  | zero => exact .refl (hC 0 le_rfl)
-  | succ n ih =>
-    exact (ih (fun j hj => hstep j (by lia)) fun j hj => hC j (by lia)).tail
-      (hstep n n.lt_succ_self) (hC (n + 1) le_rfl)
-
 /-- Runs compose, and their step bounds add. -/
 lemma trans (h : ntm.RunsWithin S c c' t) (h' : ntm.RunsWithin S c' c'' t') :
     ntm.RunsWithin S c c'' (t + t') := by
