@@ -69,12 +69,11 @@ theorem runsWithin_cleanAll (hmo : mark ≠ origin) (c : Cfg k Symbol State inpu
     (S := Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1)) fun i =>
       Finset.Icc (l i - 1) (r i + 1))
     (fun i => by
-      have h := runsWithin_cleanPair hmo c.inputPos (c.workTapes i) (c.workTapePos i) c.output
-        (h0 i) (hpos i) (htape i)
       have h := runsWithin_extendTapes_pairEmb i ((B i).withState (some (cleanPair mark).q₀)) (H i)
-        (S := fun i => Finset.Icc (l i - 1) (r i + 1))
-        (c₁ := ⟨none, c.inputPos, fun _ _ => none, fun _ => 0, c.output⟩)
-        (helper₁ := fun _ _ => none) (by simpa [B, H, hi, Cfg.withState] using h) (hB i)
+        (S := fun i => Finset.Icc (l i - 1) (r i + 1)) (q := none) (ip := c.inputPos)
+        (tape := fun _ => none) (helper := fun _ => none) (x := 0) (out := c.output)
+        (by simpa [B, H, hi, Cfg.withState] using
+          runsWithin_cleanPair hmo (h0 i) (hpos i) (htape i)) (hB i)
       simp only [B, H] at h ⊢
       rw [hs i]
       simpa [Finset.piecewise_insert, Cfg.withHelpers, Cfg.withState] using h)

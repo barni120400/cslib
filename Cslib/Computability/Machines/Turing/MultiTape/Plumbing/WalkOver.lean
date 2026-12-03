@@ -43,39 +43,33 @@ the helper cell under the head is marked (`marked = true`) or blank (`marked = f
 noncomputable def walkOver (d : SignType) (marked : Bool) (erase : Option Symbol := none) :
     MultiTapeTM (1 + 1) Symbol Unit :=
   ofTr () fun _ _ work =>
-    if (work (Fin.natAdd 1 0)).isSome = marked then
-      Action.withHelpers ⟨0, fun _ => (erase.map fun _ => none, d), none, some ()⟩ fun _ =>
-        erase.bind fun s => if work (Fin.natAdd 1 0) = some s then some none else none
-    else Action.withHelpers ⟨0, fun _ => (none, 0), none, none⟩ fun _ => none
-
-namespace WalkOver
+    if (work 1).isSome = marked then
+      pairAction (erase.map fun _ => none)
+        (erase.bind fun s => if work 1 = some s then some none else none) d (some ())
+    else pairAction none none 0 none
 
 variable {d : SignType} {marked : Bool} {erase : Option Symbol} {ip : Fin (input.length + 2)}
-  {tape helper : ℤ → Option Symbol} {x : ℤ} {out : List Symbol}
+  {tape helper : ℤ → Option Symbol} {x y a b : ℤ} {out : List Symbol}
+
+namespace WalkOver
 
 open scoped Classical in
 /-- Walking over a cell: the heads move by `d`. With `erase = some s` the work cell is blanked, and
 the helper cell if it holds `s`. -/
 lemma step_move (h : (helper x).isSome = marked) :
-    (walkOver d marked erase).step
-        (Cfg.withHelpers ⟨some (), ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper) =
-      Cfg.withHelpers
-        ⟨some (), ip, fun _ => erase.elim tape fun _ => Function.update tape x none,
-          fun _ => x + d, out⟩
-        fun _ => erase.elim helper fun s =>
-          if helper x = some s then Function.update helper x none else helper := by
-  rw [walkOver, step_ofTr_withHelpers rfl _ (by simp [h]; rfl)]
+    (walkOver d marked erase).step (pairCfg (some ()) ip tape helper x out) =
+      pairCfg (some ()) ip (erase.elim tape fun _ => Function.update tape x none)
+        (erase.elim helper fun s =>
+          if helper x = some s then Function.update helper x none else helper) (x + d) out := by
   cases erase with
-  | none => simp [Action.apply]
-  | some s => simp [Action.apply]; split_ifs <;> rfl
+  | none => simp [walkOver, h]
+  | some s => simp [walkOver, h]; split_ifs with hs <;> simp [hs]
 
 /-- Halting on a cell that is not walked over: nothing changes. -/
 lemma step_stop (h : (helper x).isSome ≠ marked) :
-    (walkOver d marked erase).step
-        (Cfg.withHelpers ⟨some (), ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper) =
-      Cfg.withHelpers ⟨none, ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper := by
-  rw [walkOver, step_ofTr_withHelpers rfl _ (by simp [h]; rfl)]
-  simp [Action.apply]
+    (walkOver d marked erase).step (pairCfg (some ()) ip tape helper x out) =
+      pairCfg none ip tape helper x out := by
+  simp [walkOver, h]
 
 end WalkOver
 
@@ -83,44 +77,37 @@ open WalkOver
 
 /-- **The run of `walkOver` to the right.** If the cells `x, …, y - 1` are walked over and cell `y`
 is not, the machine started on cell `x` halts on cell `y` after `y - x + 1` steps. Without erasing,
-it leaves the tapes as they are. -/
-theorem runsWithin_walkOver_right (marked : Bool) (ip : Fin (input.length + 2))
-    (tape helper : ℤ → Option Symbol) (out : List Symbol) {x y : ℤ} (hxy : x ≤ y) {S : Finset ℤ}
+it leaves the tapes as they are. Its heads stay within `a, …, b`. -/
+theorem runsWithin_walkOver_right (marked : Bool) (hxy : x ≤ y)
     (hwalk : ∀ z, x ≤ z → z < y → (helper z).isSome = marked)
-    (hstop : (helper y).isSome ≠ marked) (hS : ∀ z, x ≤ z → z ≤ y → z ∈ S) :
-    (walkOver 1 marked).RunsWithin (Fin.append (fun _ => S) fun _ => S)
-      (Cfg.withHelpers ⟨some (), ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper)
-      (Cfg.withHelpers ⟨none, ip, fun _ => tape, fun _ => y, out⟩ fun _ => helper)
+    (hstop : (helper y).isSome ≠ marked) (ha : a ≤ x) (hb : y ≤ b) :
+    (walkOver 1 marked).RunsWithin (fun _ => Finset.Icc a b)
+      (pairCfg (some ()) ip tape helper x out) (pairCfg none ip tape helper y out)
       ((y - x).toNat + 1) := by
   induction hn : (y - x).toNat generalizing x with
   | zero =>
     obtain rfl : x = y := by lia
-    have hx := hS x le_rfl le_rfl
-    exact .single (step_iff.mpr (step_stop hstop)) (by simpa) (by simpa)
+    exact .single (step_iff.mpr (step_stop hstop)) (by simp; lia) (by simp; lia)
   | succ n ih =>
-    exact (ih (x := x + 1) (by lia) (fun z _ h => hwalk z (by lia) h)
-      (fun z _ h => hS z (by lia) h) (by lia)).head
-      (step_iff.mpr (step_move (hwalk x le_rfl (by lia)))) (by simpa using hS x le_rfl hxy)
+    exact (ih (x := x + 1) (by lia) (fun z _ h => hwalk z (by lia) h) (by lia) (by lia)).head
+      (step_iff.mpr (step_move (hwalk x le_rfl (by lia)))) (by simp; lia)
 
 /-- **The run of `walkOver` to the left.** If the cells `y + 1, …, x` are walked over and cell `y`
 is not, the machine started on cell `x` halts on cell `y` after `x - y + 1` steps. Without erasing,
-it leaves the tapes as they are. -/
-theorem runsWithin_walkOver_left (marked : Bool) (ip : Fin (input.length + 2))
-    (tape helper : ℤ → Option Symbol) (out : List Symbol) {x y : ℤ} (hyx : y ≤ x) {S : Finset ℤ}
+it leaves the tapes as they are. Its heads stay within `a, …, b`. -/
+theorem runsWithin_walkOver_left (marked : Bool) (hyx : y ≤ x)
     (hwalk : ∀ z, y < z → z ≤ x → (helper z).isSome = marked)
-    (hstop : (helper y).isSome ≠ marked) (hS : ∀ z, y ≤ z → z ≤ x → z ∈ S) :
-    (walkOver (-1) marked).RunsWithin (Fin.append (fun _ => S) fun _ => S)
-      (Cfg.withHelpers ⟨some (), ip, fun _ => tape, fun _ => x, out⟩ fun _ => helper)
-      (Cfg.withHelpers ⟨none, ip, fun _ => tape, fun _ => y, out⟩ fun _ => helper)
+    (hstop : (helper y).isSome ≠ marked) (ha : a ≤ y) (hb : x ≤ b) :
+    (walkOver (-1) marked).RunsWithin (fun _ => Finset.Icc a b)
+      (pairCfg (some ()) ip tape helper x out) (pairCfg none ip tape helper y out)
       ((x - y).toNat + 1) := by
   induction hn : (x - y).toNat generalizing x with
   | zero =>
     obtain rfl : x = y := by lia
-    have hx := hS x le_rfl le_rfl
-    exact .single (step_iff.mpr (step_stop hstop)) (by simpa) (by simpa)
+    exact .single (step_iff.mpr (step_stop hstop)) (by simp; lia) (by simp; lia)
   | succ n ih =>
     exact (ih (x := x + (-1 : SignType)) (by simp; lia) (fun z h _ => hwalk z h (by simp at *; lia))
-      (fun z h _ => hS z h (by simp at *; lia)) (by simp; lia)).head
-      (step_iff.mpr (step_move (hwalk x (by lia) le_rfl))) (by simpa using hS x hyx le_rfl)
+      (by simp; lia) (by simp; lia)).head
+      (step_iff.mpr (step_move (hwalk x (by lia) le_rfl))) (by simp; lia)
 
 end Turing.MultiTapeTM

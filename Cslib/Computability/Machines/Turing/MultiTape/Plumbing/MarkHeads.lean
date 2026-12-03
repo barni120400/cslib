@@ -69,4 +69,12 @@ theorem runsWithin_markHeads (s : Option Symbol) (c : Cfg k Symbol State input)
   have hS' := Cfg.workTapePos_withHelpers_mem hS helpers
   .single (step_iff.mpr (step_markHeads s c helpers)) hS' hS'
 
+/-- The run of `markHeads` on one work tape with its helper tape. -/
+theorem runsWithin_markHeads_pair (s : Option Symbol) {ip : Fin (input.length + 2)}
+    {tape helper : ℤ → Option Symbol} {x : ℤ} {out : List Symbol} {S : Finset ℤ} (hx : x ∈ S) :
+    (markHeads 1 s).RunsWithin (fun _ => S) (pairCfg (some ()) ip tape helper x out)
+      (pairCfg none ip tape (markCell s helper x) x out) 1 :=
+  (runsWithin_markHeads s ⟨none, ip, fun _ => tape, fun _ => x, out⟩ (fun _ => helper)
+    (S := fun _ => S) fun _ => hx).mono (fun j => by simp) le_rfl
+
 end Turing.MultiTapeTM
