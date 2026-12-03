@@ -26,8 +26,8 @@ marked while the others are cleaned.
 * `Turing.MultiTapeTM.walkOver`: the machine.
 * `Turing.MultiTapeTM.WalkOver.step_move` and `Turing.MultiTapeTM.WalkOver.step_stop`: its step
   on a cell it walks over, and on the cell it halts on.
-* `Turing.MultiTapeTM.runsWithin_walkOver_right` and `Turing.MultiTapeTM.runsWithin_walkOver_left`:
-  its run from cell `x` to cell `y` when it does not erase.
+* `Turing.MultiTapeTM.runsWithin_walkOver`: its run from cell `x` over `n` cells when it does not
+  erase.
 -/
 
 @[expose] public section
@@ -49,7 +49,7 @@ noncomputable def walkOver (d : SignType) (marked : Bool) (erase : Option Symbol
     else pairAction none none 0 none
 
 variable {d : SignType} {marked : Bool} {erase : Option Symbol} {ip : Fin (input.length + 2)}
-  {tape helper : ℤ → Option Symbol} {x y a b : ℤ} {out : List Symbol}
+  {tape helper : ℤ → Option Symbol} {x y : ℤ} {out : List Symbol}
 
 namespace WalkOver
 
@@ -75,39 +75,25 @@ end WalkOver
 
 open WalkOver
 
-/-- **The run of `walkOver` to the right.** If the cells `x, …, y - 1` are walked over and cell `y`
-is not, the machine started on cell `x` halts on cell `y` after `y - x + 1` steps. Without erasing,
-it leaves the tapes as they are. Its heads stay within `a, …, b`. -/
-theorem runsWithin_walkOver_right (marked : Bool) (hxy : x ≤ y)
-    (hwalk : ∀ z, x ≤ z → z < y → (helper z).isSome = marked)
-    (hstop : (helper y).isSome ≠ marked) (ha : a ≤ x) (hb : y ≤ b) :
-    (walkOver 1 marked).RunsWithin (fun _ => Finset.Icc a b)
-      (pairCfg (some ()) ip tape helper x out) (pairCfg none ip tape helper y out)
-      ((y - x).toNat + 1) := by
-  induction hn : (y - x).toNat generalizing x with
+/-- **The run of `walkOver`.** If the `n` cells from cell `x` in direction `d` are walked over and
+the next cell `y` is not, the machine started on cell `x` halts on cell `y` after `n + 1` steps.
+Without erasing, it leaves the tapes as they are. -/
+theorem runsWithin_walkOver (d : SignType) (marked : Bool) (n : ℕ) {S : Finset ℤ}
+    (hy : y = x + d * n) (hwalk : ∀ j < n, (helper (x + d * j)).isSome = marked)
+    (hstop : (helper y).isSome ≠ marked) (hS : ∀ j ≤ n, x + d * j ∈ S) :
+    (walkOver d marked).RunsWithin (fun _ => S)
+      (pairCfg (some ()) ip tape helper x out) (pairCfg none ip tape helper y out) (n + 1) := by
+  induction n generalizing x with
   | zero =>
-    obtain rfl : x = y := by lia
-    exact .single (step_iff.mpr (step_stop hstop)) (by simp; lia) (by simp; lia)
+    obtain rfl : x = y := by simpa using hy.symm
+    have hx : x ∈ S := by simpa using hS 0 le_rfl
+    exact .single (step_iff.mpr (step_stop hstop)) (by simpa) (by simpa)
   | succ n ih =>
-    exact (ih (x := x + 1) (by lia) (fun z _ h => hwalk z (by lia) h) (by lia) (by lia)).head
-      (step_iff.mpr (step_move (hwalk x le_rfl (by lia)))) (by simp; lia)
-
-/-- **The run of `walkOver` to the left.** If the cells `y + 1, …, x` are walked over and cell `y`
-is not, the machine started on cell `x` halts on cell `y` after `x - y + 1` steps. Without erasing,
-it leaves the tapes as they are. Its heads stay within `a, …, b`. -/
-theorem runsWithin_walkOver_left (marked : Bool) (hyx : y ≤ x)
-    (hwalk : ∀ z, y < z → z ≤ x → (helper z).isSome = marked)
-    (hstop : (helper y).isSome ≠ marked) (ha : a ≤ y) (hb : x ≤ b) :
-    (walkOver (-1) marked).RunsWithin (fun _ => Finset.Icc a b)
-      (pairCfg (some ()) ip tape helper x out) (pairCfg none ip tape helper y out)
-      ((x - y).toNat + 1) := by
-  induction hn : (x - y).toNat generalizing x with
-  | zero =>
-    obtain rfl : x = y := by lia
-    exact .single (step_iff.mpr (step_stop hstop)) (by simp; lia) (by simp; lia)
-  | succ n ih =>
-    exact (ih (x := x + (-1 : SignType)) (by simp; lia) (fun z h _ => hwalk z h (by simp at *; lia))
-      (by simp; lia) (by simp; lia)).head
-      (step_iff.mpr (step_move (hwalk x (by lia) le_rfl))) (by simp; lia)
+    have hj (j : ℕ) : x + d * ((j + 1 : ℕ) : ℤ) = x + d + d * j := by
+      push_cast
+      grind
+    exact (ih (x := x + d) (by rw [hy, hj]) (fun j hj' => hj j ▸ hwalk (j + 1) (by lia))
+      fun j hj' => hj j ▸ hS (j + 1) (by lia)).head
+      (step_iff.mpr (step_move (by simpa using hwalk 0 (by lia)))) (by simpa using hS 0 (by lia))
 
 end Turing.MultiTapeTM

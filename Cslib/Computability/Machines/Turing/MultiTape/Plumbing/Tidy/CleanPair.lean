@@ -94,14 +94,15 @@ theorem runsWithin_cleanPair (hmo : mark ≠ origin) (h0 : 0 ∈ Finset.Icc l r)
   simp only [Finset.mem_Icc] at h0 hx htape
   -- the five steps, in the order of `cleanPair`; the symbol on cell `0` is erased last
   have h := runsWithin_seq (runsWithin_seq (runsWithin_seq (runsWithin_seq
-    (runsWithin_walkOver_right (ip := ip) (tape := tape) (out := out) (a := l - 1) (b := r + 1)
-      (helper := markedTape mark origin (Finset.Icc l r)) (x := x) (y := r + 1) true ?_ ?_ ?_ ?_ ?_)
-    rfl (runsWithin_walkOver_left (y := r) false ?_ ?_ ?_ ?_ ?_))
+    (runsWithin_walkOver (ip := ip) (tape := tape) (out := out) (S := Finset.Icc (l - 1) (r + 1))
+      (helper := markedTape mark origin (Finset.Icc l r)) (x := x) (y := r + 1) 1 true
+      (r + 1 - x).toNat ?_ ?_ ?_ ?_)
+    rfl (runsWithin_walkOver (y := r) (-1) false 1 ?_ ?_ ?_ ?_))
     rfl (runsWithin_walkOver_clean (l := l) hmo ?_ ?_ htape ?_ ?_))
-    rfl (runsWithin_walkOver_right (y := 0) false ?_ ?_ ?_ ?_ ?_))
+    rfl (runsWithin_walkOver (y := 0) 1 false (1 - l).toNat ?_ ?_ ?_ ?_))
     rfl (runsWithin_markHeads_pair none ?_)
   · rw [markCell_none_markedTape_empty] at h
     exact h.mono (fun _ => subset_rfl) (by rw [Int.card_Icc]; lia)
-  all_goals grind [isSome_markedTape]
+  all_goals grind [isSome_markedTape, SignType.coe_one, SignType.coe_neg_one]
 
 end Turing.MultiTapeTM
