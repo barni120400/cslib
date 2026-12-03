@@ -83,8 +83,7 @@ theorem runsWithin_tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State
   refine ⟨P, hPhead.trans ?_, hPlast.trans ?_, hPt.trans ?_, hPS⟩
   · rw [← Cfg.init_eq_wordsCfg]
     rfl
-  · refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext j <;> cases j using Fin.addCases <;>
-      simp [wordsCfg, Cfg.withHelpers, Cfg.mapState]
+  · simp [wordsCfg, Cfg.withHelpers, Cfg.mapState]
   · have hin : (p.last.inputPos : ℕ) ≤ 1 + p.length := by
       simpa [hhead, add_comm] using inputPos_last_runPath_le p
     simp only [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, Finset.card_univ,

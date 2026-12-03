@@ -28,8 +28,8 @@ Work tape `i` is tape `Fin.castAdd k i` and its helper tape is tape `Fin.natAdd 
 
 * `Turing.Action.apply_withHelpers`: such an action acts on such a configuration as the action acts
   on the configuration, and it writes on the helper cells under the heads.
-* `Turing.MultiTapeTM.step_ofTr_withHelpers`: the step of a machine whose transition function
-  answers with such an action.
+* `Turing.pairCfg` and `Turing.pairAction`: the configuration of one work tape with its helper
+  tape, and an action on it, with `Turing.pairAction_apply` and `Turing.MultiTapeTM.step_pairCfg`.
 -/
 
 @[expose] public section
@@ -90,20 +90,6 @@ lemma Action.apply_withHelpers (a : Action k Symbol State) (write : Fin k → Op
   | left i => simp [Action.apply]
   | right i => cases h : write i <;> simp [Action.apply, h]
 
-/-- **The step of a machine with helper tapes.** If the transition function of the machine answers
-the symbols under the heads by an action with helper tapes, then its step on a configuration with
-helper tapes is that action on the configuration, with the helper cells under the heads written. -/
-theorem MultiTapeTM.step_ofTr_withHelpers {q₀ q : State}
-    {f : State → Option Symbol → (Fin (k + k) → Option Symbol) → Action (k + k) Symbol State}
-    (hq : c.state = some q) (helpers : Fin k → ℤ → Option Symbol) {a : Action k Symbol State}
-    {write : Fin k → Option (Option Symbol)}
-    (hf : f q c.inputSymbol (Fin.append c.workTapeSymbols fun i => helpers i (c.workTapePos i)) =
-      a.withHelpers write) :
-    (MultiTapeTM.ofTr q₀ f).step (c.withHelpers helpers) = (a.apply c).withHelpers fun i =>
-      (write i).elim (helpers i) (Function.update (helpers i) (c.workTapePos i)) := by
-  rw [MultiTapeTM.step_of_state (cfg := c.withHelpers helpers) hq, MultiTapeTM.tr_ofTr,
-    Cfg.workTapeSymbols_withHelpers, Cfg.inputSymbol_withHelpers, hf, Action.apply_withHelpers]
-
 /-! ### One work tape with its helper tape -/
 
 section Pair
@@ -123,15 +109,6 @@ as they are. -/
 def pairAction (w h : Option (Option Symbol)) (d : SignType) (q : Option State) :
     Action (1 + 1) Symbol State :=
   Action.withHelpers ⟨0, fun _ => (w, d), none, q⟩ fun _ => h
-
-@[simp]
-lemma pairCfg_state : (pairCfg q ip tape helper x out).state = q :=
-  rfl
-
-@[simp]
-lemma pairCfg_withState : (pairCfg q ip tape helper x out).withState q' =
-    pairCfg q' ip tape helper x out :=
-  rfl
 
 /-- The heads read the two cells on cell `x`. -/
 @[simp]
