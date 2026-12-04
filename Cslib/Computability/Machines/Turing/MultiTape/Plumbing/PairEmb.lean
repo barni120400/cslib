@@ -72,12 +72,12 @@ lemma partialInv_pairEmb_addNat (i j : Fin k) :
 tapes, replaces its work tape `i`, head `i` and helper tape `i`. -/
 theorem embed_pairEmb (i : Fin k) (c : Cfg k Symbol State' input)
     (helpers : Fin k → ℤ → Option Symbol) :
-    embed (pairEmb i) (pairCfg q ip tape helper x out) (c.withHelpers helpers).workTapes
+    embed (pairEmb i) ((Tapes.pair ip tape helper x out).cfg q) (c.withHelpers helpers).workTapes
         (c.withHelpers helpers).workTapePos =
       Cfg.withHelpers ⟨q, ip, Function.update c.workTapes i tape,
         Function.update c.workTapePos i x, out⟩ (Function.update helpers i helper) := by
   refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> cases l using Fin.addCases with
-    | _ j => by_cases hj : j = i <;> simp [embed, pairCfg, hj]
+    | _ j => by_cases hj : j = i <;> simp [embed, Tapes.pair, hj]
 
 /-- A run of a machine on one work tape with its helper tape, started on pair `i` of a
 configuration with helper tapes, is a run of `tm.extendTapes (pairEmb i)` from that configuration.
@@ -86,8 +86,8 @@ private theorem runsWithin_extendTapes_pairEmb {tm : MultiTapeTM (1 + 1) Symbol 
     (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol) {t : ℕ}
     {S : Fin k → Finset ℤ}
     (h : tm.RunsWithin (fun _ => S i)
-      (pairCfg c.state c.inputPos (c.workTapes i) (helpers i) (c.workTapePos i) c.output)
-      (pairCfg q ip tape helper x out) t)
+      ((Tapes.pair c.inputPos (c.workTapes i) (helpers i) (c.workTapePos i) c.output).cfg c.state)
+      ((Tapes.pair ip tape helper x out).cfg q) t)
     (hS : ∀ j, c.workTapePos j ∈ S j) :
     (tm.extendTapes (pairEmb i)).RunsWithin (Fin.append S S) (c.withHelpers helpers)
       (Cfg.withHelpers ⟨q, ip, Function.update c.workTapes i tape,
@@ -113,9 +113,9 @@ placed on each pair in turn runs from the configuration to the configuration wit
 theorem runsWithin_seqAll_pairEmb {σ : Type*} {tm : MultiTapeTM (1 + 1) Symbol State}
     (c : Cfg k Symbol σ input) (helpers tapes' helpers' : Fin k → ℤ → Option Symbol)
     (heads' : Fin k → ℤ) (t : Fin k → ℕ) {S : Fin k → Finset ℤ}
-    (h : ∀ i, tm.RunsWithin (fun _ => S i)
-      (pairCfg (some tm.q₀) c.inputPos (c.workTapes i) (helpers i) (c.workTapePos i) c.output)
-      (pairCfg none c.inputPos (tapes' i) (helpers' i) (heads' i) c.output) (t i)) :
+    (h : ∀ i, tm.Transforms (fun _ => S i)
+      (.pair c.inputPos (c.workTapes i) (helpers i) (c.workTapePos i) c.output)
+      (.pair c.inputPos (tapes' i) (helpers' i) (heads' i) c.output) (t i)) :
     (seqAll k fun i => tm.extendTapes (pairEmb i)).RunsWithin (Fin.append S S)
       ((c.withHelpers helpers).withState (some (seqAll k fun i => tm.extendTapes (pairEmb i)).q₀))
       (Cfg.withHelpers ⟨none, c.inputPos, tapes', heads', c.output⟩ helpers') (∑ i, t i + 1) := by
@@ -127,13 +127,13 @@ theorem runsWithin_seqAll_pairEmb {σ : Type*} {tm : MultiTapeTM (1 + 1) Symbol 
   have hB (j : ℕ) (i : Fin k) : (B j).workTapePos i ∈ S i := by
     have h₁ := (h i).workTapePos_mem_left 0
     have h₂ := (h i).workTapePos_mem_right 0
-    simp only [B, pairCfg_workTapePos] at *
+    simp only [B, Tapes.cfg_workTapePos, Tapes.pair_workTapePos] at *
     split_ifs <;> assumption
   have hrun := runsWithin_seqAll (fun i => tm.extendTapes (pairEmb i))
     (fun j => (B j).withHelpers (H j)) t (S := Fin.append S S)
     (fun i => by
       have hi := runsWithin_extendTapes_pairEmb i ((B i).withState (some tm.q₀)) (H i)
-        (by simpa [B, H, Cfg.withState] using h i) (hB i)
+        (by simpa [B, H, Cfg.withState, Transforms] using h i) (hB i)
       simpa [B, H, update_ite_lt, Cfg.withHelpers, Cfg.withState] using hi)
     (Fin.append_mem_append (hB 0) (hB 0))
   simpa [B, H, Cfg.withHelpers, Cfg.withState] using hrun

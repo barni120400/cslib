@@ -27,8 +27,8 @@ the heads to cell `0`, in five steps:
 ## Main results
 
 * `Turing.MultiTapeTM.cleanPair`: the machine.
-* `Turing.MultiTapeTM.runsWithin_walkOver_clean`: the run of the walk that cleans the marked cells.
-* `Turing.MultiTapeTM.runsWithin_cleanPair`: its run from a marked interval to blank tapes.
+* `Turing.MultiTapeTM.transforms_walkOver_clean`: the run of the walk that cleans the marked cells.
+* `Turing.MultiTapeTM.transforms_cleanPair`: its run from a marked interval to blank tapes.
 -/
 
 @[expose] public section
@@ -62,11 +62,11 @@ lemma markedTape_erase (hmo : mark ≠ origin) (hlx : l ≤ x) :
 /-- **The cleaning walk.** Started on cell `x` with the helper tape marking the cells `l, …, x`,
 outside of which the work tape is blank, `walkOver (-1) true (some mark)` walks left to cell
 `l - 1`. It blanks the work tape and leaves only the symbol on cell `0` of the helper tape. -/
-theorem runsWithin_walkOver_clean (hmo : mark ≠ origin) (hl : l ≤ 0) (hx : l - 1 ≤ x)
+theorem transforms_walkOver_clean (hmo : mark ≠ origin) (hl : l ≤ 0) (hx : l - 1 ≤ x)
     (htape : ∀ z, tape z ≠ none → l ≤ z ∧ z ≤ x) (ha : a ≤ l - 1) (hb : x ≤ b) :
-    (walkOver (-1) true (some mark)).RunsWithin (fun _ => Finset.Icc a b)
-      (pairCfg (some ()) ip tape (markedTape mark origin (Finset.Icc l x)) x out)
-      (pairCfg none ip (fun _ => none) (markedTape mark origin ∅) (l - 1) out)
+    (walkOver (-1) true (some mark)).Transforms (fun _ => Finset.Icc a b)
+      (.pair ip tape (markedTape mark origin (Finset.Icc l x)) x out)
+      (.pair ip (fun _ => none) (markedTape mark origin ∅) (l - 1) out)
       ((x - (l - 1)).toNat + 1) := by
   induction hn : (x - (l - 1)).toNat generalizing x tape with
   | zero =>
@@ -86,21 +86,20 @@ theorem runsWithin_walkOver_clean (hmo : mark ≠ origin) (hl : l ≤ 0) (hx : l
 contain cell `0`, the head and every non-blank cell of the work tape, the machine halts with both
 tapes blank and the heads on cell `0`. It takes at most three steps per marked cell and six more,
 and its heads stay within `l - 1, …, r + 1`. -/
-theorem runsWithin_cleanPair (hmo : mark ≠ origin) (h0 : 0 ∈ Finset.Icc l r)
+theorem transforms_cleanPair (hmo : mark ≠ origin) (h0 : 0 ∈ Finset.Icc l r)
     (hx : x ∈ Finset.Icc l r) (htape : ∀ z, tape z ≠ none → z ∈ Finset.Icc l r) :
-    (cleanPair mark).RunsWithin (fun _ => Finset.Icc (l - 1) (r + 1))
-      (pairCfg (some (cleanPair mark).q₀) ip tape (markedTape mark origin (Finset.Icc l r)) x out)
-      (pairCfg none ip (fun _ => none) (fun _ => none) 0 out) (3 * (Finset.Icc l r).card + 6) := by
+    (cleanPair mark).Transforms (fun _ => Finset.Icc (l - 1) (r + 1))
+      (.pair ip tape (markedTape mark origin (Finset.Icc l r)) x out)
+      (.pair ip (fun _ => none) (fun _ => none) 0 out) (3 * (Finset.Icc l r).card + 6) := by
   simp only [Finset.mem_Icc] at h0 hx htape
   -- the five steps, in the order of `cleanPair`; the symbol on cell `0` is erased last
-  have h := runsWithin_seq (runsWithin_seq (runsWithin_seq (runsWithin_seq
-    (runsWithin_walkOver (ip := ip) (tape := tape) (out := out) (S := Finset.Icc (l - 1) (r + 1))
-      (helper := markedTape mark origin (Finset.Icc l r)) (x := x) (y := r + 1) 1 true
-      (r + 1 - x).toNat ?_ ?_ ?_ ?_)
-    rfl (runsWithin_walkOver (y := r) (-1) false 1 ?_ ?_ ?_ ?_))
-    rfl (runsWithin_walkOver_clean (l := l) hmo ?_ ?_ htape ?_ ?_))
-    rfl (runsWithin_walkOver (y := 0) 1 false (1 - l).toNat ?_ ?_ ?_ ?_))
-    rfl (runsWithin_markHeads_pair none ?_)
+  have h := ((((transforms_walkOver (ip := ip) (tape := tape) (out := out)
+      (S := Finset.Icc (l - 1) (r + 1)) (helper := markedTape mark origin (Finset.Icc l r))
+      (x := x) (y := r + 1) 1 true (r + 1 - x).toNat ?_ ?_ ?_ ?_).seq
+    (transforms_walkOver (y := r) (-1) false 1 ?_ ?_ ?_ ?_)).seq
+    (transforms_walkOver_clean (l := l) hmo ?_ ?_ htape ?_ ?_)).seq
+    (transforms_walkOver (y := 0) 1 false (1 - l).toNat ?_ ?_ ?_ ?_)).seq
+    (transforms_markHeads_pair none ?_)
   · rw [markCell_none_markedTape_empty] at h
     exact h.mono (fun _ => subset_rfl) (by rw [Int.card_Icc]; lia)
   all_goals grind [isSome_markedTape, SignType.coe_one, SignType.coe_neg_one]

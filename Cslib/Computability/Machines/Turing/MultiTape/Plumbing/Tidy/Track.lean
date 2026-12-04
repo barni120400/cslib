@@ -35,7 +35,7 @@ It is the sequential composition of three machines:
 
 * `Turing.MultiTapeTM.step_withHelpers`: a step of `tm.withHelpers mark` is a step of `tm` that
   marks the helper cells under the heads.
-* `Turing.MultiTapeTM.runsWithin_track`: `track tm mark origin` follows a halting run path of `tm`,
+* `Turing.MultiTapeTM.transforms_track`: `track tm mark origin` follows a halting run path of `tm`,
   and its helper tapes end up marking exactly the cells the path visits.
 -/
 
@@ -136,25 +136,24 @@ noncomputable def track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol)
   ((markHeads k (some origin)).seq (tm.withHelpers mark)).seq (markHeads k (some mark))
 
 /-- **Tracking a run.** `track tm mark origin` follows a halting run path of `tm` from its initial
-configuration, taking two more steps and staying within the cells of the path. It halts in the last
-configuration of the path, with helper tape `i` marking exactly the cells that the head of work
-tape `i` visits on the path. -/
-theorem runsWithin_track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol)
+configuration, taking two more steps and staying within the cells of the path. It halts on the
+tapes the path ends on, with helper tape `i` marking exactly the cells that the head of work tape
+`i` visits on the path. -/
+theorem transforms_track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol)
     {p : tm.RunPath input} (hhead : p.head = tm.initCfg input) (hlast : p.last.Halted) :
-    (track tm mark origin).RunsWithin
-      (Fin.append p.visitedByTapeHead p.visitedByTapeHead) ((track tm mark origin).initCfg input)
-      ((p.last.withHelpers fun i => markedTape mark origin (p.visitedByTapeHead i)).withState none)
+    (track tm mark origin).Transforms (Fin.append p.visitedByTapeHead p.visitedByTapeHead)
+      (.init (k + k) input)
+      (p.last.withHelpers fun i => markedTape mark origin (p.visitedByTapeHead i)).tapes
       (p.length + 2) := by
   have hS : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ p.visitedByTapeHead i := fun c hc i =>
     p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩
   obtain ⟨helpers, hrun, hhelpers⟩ := runsWithin_withHelpers (mark := mark) (origin := origin) p hS
   rw [hhead, ← markCell_origin] at hrun
-  have h₀ := runsWithin_markHeads (some origin) (tm.initCfg input) (fun _ _ => none)
+  have h₀ := transforms_markHeads (some origin) (tm.initCfg input) (fun _ _ => none)
     (hhead ▸ hS _ p.head_mem : ∀ i, (tm.initCfg input).workTapePos i ∈ _)
   rw [initCfg, Cfg.init_withHelpers] at h₀
-  have h₂ := runsWithin_markHeads (some mark) p.last helpers (hS _ p.last_mem)
+  have h₂ := transforms_markHeads (some mark) p.last helpers (hS _ p.last_mem)
   simp only [hhelpers] at h₂
-  exact (runsWithin_seq (runsWithin_seq h₀ rfl hrun) (congrArg (Option.map Sum.inr) hlast) h₂).mono
-    (fun _ => subset_rfl) (by lia)
+  exact ((h₀.seq (hrun.transforms rfl hlast)).seq h₂).mono (fun _ => subset_rfl) (by lia)
 
 end Turing.MultiTapeTM

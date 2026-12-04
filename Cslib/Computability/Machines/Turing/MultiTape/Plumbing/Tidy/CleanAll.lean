@@ -55,6 +55,6 @@ theorem runsWithin_cleanAll (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol S
   have htape (z : ℤ) (hz : p.last.workTapes i z ≠ none) : z ∈ p.visitedByTapeHead i :=
     p.mem_visitedByTapeHead_of_workTapes_ne (by rw [hhead]; exact hz)
   rw [hV i] at h0 hx htape ⊢
-  exact runsWithin_cleanPair hmo (by simpa [hhead] using h0) hx htape
+  exact transforms_cleanPair hmo (by simpa [hhead] using h0) hx htape
 
 end Turing.MultiTapeTM

@@ -74,7 +74,7 @@ theorem exists_runPath_tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol S
   have h₂ := runsWithin_cleanAll hmo hhead l r hV
   -- `track`, then `cleanAll`, then the input head is rewound
   obtain ⟨P, hPhead, hPlast, hPt, hPS⟩ := runsWithin_seq (runsWithin_seq
-    ((runsWithin_track tm mark origin hhead hlast).mono
+    ((transforms_track tm mark origin hhead hlast).mono
       (by simpa [Fin.forall_fin_add] using hS) le_rfl) rfl h₂) rfl
     (transforms_rewindInput (Cfg.tapes _) h₂.workTapePos_mem_right)
   refine ⟨P, hPhead.trans ?_, hPlast.trans ?_, hPt.trans ?_, (P.space_le_sum_card hPS).trans ?_⟩
