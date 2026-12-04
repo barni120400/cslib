@@ -6,7 +6,7 @@ Authors: Aviv Bar Natan
 
 module
 
-public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.WalkOver
+public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.WalkOver
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.Track
 
 /-!

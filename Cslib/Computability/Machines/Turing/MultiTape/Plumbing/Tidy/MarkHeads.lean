@@ -7,7 +7,7 @@ Authors: Aviv Bar Natan
 module
 
 public import Cslib.Computability.Machines.Turing.MultiTape.Deterministic
-public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.HelperTapes
+public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.HelperTapes
 
 /-!
 # A machine that marks the helper cells under the heads
