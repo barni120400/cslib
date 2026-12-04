@@ -6,7 +6,7 @@ Authors: Aviv Bar Natan
 
 module
 
-public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.PairEmb
+public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.PairEmb
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.CleanPair
 
 /-!

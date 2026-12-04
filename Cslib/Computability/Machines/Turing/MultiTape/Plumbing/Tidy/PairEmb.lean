@@ -8,7 +8,7 @@ module
 
 public import Mathlib.Logic.Equiv.Fin.Basic
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.ExtendTapes
-public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.HelperTapes
+public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.HelperTapes
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Sequential
 
 /-!

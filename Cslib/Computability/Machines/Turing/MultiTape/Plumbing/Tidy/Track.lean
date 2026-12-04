@@ -6,7 +6,7 @@ Authors: Aviv Bar Natan
 
 module
 
-public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.MarkHeads
+public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.MarkHeads
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Sequential
 
 /-!
