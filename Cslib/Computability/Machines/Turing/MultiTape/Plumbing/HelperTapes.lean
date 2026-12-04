@@ -23,13 +23,15 @@ Work tape `i` is tape `Fin.castAdd k i` and its helper tape is tape `Fin.natAdd 
 * `Turing.Cfg.withHelpers`: a configuration with a helper tape for each work tape.
 * `Turing.Action.withHelpers`: an action that also writes on the helper tapes and moves their heads
   with the heads of the work tapes.
+* `Turing.pairCfg` and `Turing.pairAction`: the configuration of one work tape with its helper
+  tape, and an action on it.
 
 ## Main results
 
 * `Turing.Action.apply_withHelpers`: such an action acts on such a configuration as the action acts
   on the configuration, and it writes on the helper cells under the heads.
-* `Turing.pairCfg` and `Turing.pairAction`: the configuration of one work tape with its helper
-  tape, and an action on it, with `Turing.pairAction_apply` and `Turing.MultiTapeTM.step_pairCfg`.
+* `Turing.pairAction_apply` and `Turing.MultiTapeTM.step_pairCfg`: the effect of a pair action, and
+  the step of a machine on one work tape with its helper tape.
 -/
 
 @[expose] public section
@@ -66,13 +68,6 @@ lemma Cfg.workTapeSymbols_withHelpers : (c.withHelpers helpers).workTapeSymbols 
     Fin.append c.workTapeSymbols fun i => helpers i (c.workTapePos i) := by
   funext l
   cases l using Fin.addCases <;> simp [Cfg.workTapeSymbols]
-
-/-- If the heads of `c` are in the cells `S`, then with helper tapes the heads of both the work
-tapes and the helper tapes are in them. -/
-lemma Cfg.workTapePos_withHelpers_mem {S : Fin k → Finset ℤ} (hc : ∀ i, c.workTapePos i ∈ S i)
-    (helpers : Fin k → ℤ → Option Symbol) (j : Fin (k + k)) :
-    (c.withHelpers helpers).workTapePos j ∈ Fin.append S S j := by
-  cases j using Fin.addCases <;> simp [hc]
 
 /-- The initial configuration with blank helper tapes is the initial configuration on `k + k` work
 tapes. -/

@@ -96,7 +96,7 @@ private theorem runsWithin_extendTapes_pairEmb {tm : MultiTapeTM (1 + 1) Symbol 
   have h := runsWithin_extendTapes (pairEmb i) h (c.withHelpers helpers).workTapes
     (c.withHelpers helpers).workTapePos (T := Fin.append S S)
     (by simp [Fin.forall_fin_two, pairEmb_zero, pairEmb_one])
-    fun l _ => Cfg.workTapePos_withHelpers_mem hS helpers l
+    fun l _ => Fin.append_mem_append hS hS l
   rw [embed_pairEmb, embed_pairEmb] at h
   simpa using h
 
@@ -136,7 +136,7 @@ theorem runsWithin_seqAll_pairEmb {σ : Type*} {tm : MultiTapeTM (1 + 1) Symbol 
       have hi := runsWithin_extendTapes_pairEmb i ((B i).withState (some tm.q₀)) (H i)
         (by simpa [B, H, Cfg.withState] using h i) (hB i)
       simpa [B, H, update_ite_lt, Cfg.withHelpers, Cfg.withState] using hi)
-    (Cfg.workTapePos_withHelpers_mem (hB 0) _)
+    (Fin.append_mem_append (hB 0) (hB 0))
   simpa [B, H, Cfg.withHelpers, Cfg.withState] using hrun
 
 end Turing.MultiTapeTM
