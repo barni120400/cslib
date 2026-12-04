@@ -7,7 +7,7 @@ Authors: Aviv Bar Natan
 module
 
 public import Cslib.Computability.Machines.Turing.MultiTape.Deterministic
-public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.HelperTapes
+public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.HelperTapes
 
 /-!
 # A machine that walks over the marked cells of a helper tape
