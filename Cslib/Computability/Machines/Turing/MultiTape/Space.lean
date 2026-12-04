@@ -220,6 +220,16 @@ lemma head (hstep : ntm.Step c c') (hc : ∀ i, c.workTapePos i ∈ S i)
   exact ((single hstep hc (hp _ p.head_mem)).trans ⟨p, rfl, rfl, ht, hp⟩).mono
     (fun _ => subset_rfl) (by lia)
 
+/-- A run starts within its cells. -/
+lemma workTapePos_mem_left (h : ntm.RunsWithin S c c' t) (i : Fin k) : c.workTapePos i ∈ S i :=
+  let ⟨p, hhead, _, _, hp⟩ := h
+  hhead ▸ hp _ p.head_mem i
+
+/-- A run ends within its cells. -/
+lemma workTapePos_mem_right (h : ntm.RunsWithin S c c' t) (i : Fin k) : c'.workTapePos i ∈ S i :=
+  let ⟨p, _, hlast, _, hp⟩ := h
+  hlast ▸ hp _ p.last_mem i
+
 /-- A step-preserving map of configurations maps a run to a run. -/
 lemma map {T : Fin k' → Finset ℤ} (h : ntm.RunsWithin S c c' t)
     (f : (ntm.stepRel input).Hom (ntm'.stepRel input'))
