@@ -35,8 +35,6 @@ maps to a run path of the larger machine.
 ## Main results
 
 * `Turing.MultiTapeTM.space_map_embedHom_le`: the space bound for a mapped path.
-* `Turing.MultiTapeTM.exists_runPath_extendTapes`: a computation of `tm`, run inside the
-  machine with extended tapes.
 * `Turing.MultiTapeTM.runsWithin_extendTapes`: a run within given cells, run inside the machine
   with extended tapes.
 * `Turing.MultiTapeTM.oneTapeCfg`: the one-tape view of a configuration.
@@ -176,22 +174,6 @@ public lemma space_map_embedHom_le (tm : MultiTapeTM k Symbol State) (e : Fin k 
   simpa [Finset.card_compl] using p.space_map_le _ e (fun l => {extraPos l})
     (fun c _ => embed_workTapePos_embed e c extraTapes extraPos)
     fun c _ l hl => by simp [hl]
-
-/-- **Running a computation inside a larger machine.** A run path of `tm` from its initial
-configuration is also a run path of `tm.extendTapes e`, provided the tapes in the range of `e` start
-blank with their heads at `0`. The other tapes may hold anything and are left unchanged, and any
-word `pre` may already be on the output. -/
-public theorem exists_runPath_extendTapes {tm : MultiTapeTM k Symbol State} (e : Fin k ↪ Fin k')
-    {p : tm.RunPath input} (hh : p.head = tm.initCfg input) (pre : List Symbol)
-    {tapes : Fin k' → ℤ → Option Symbol} {heads : Fin k' → ℤ}
-    (htapes : ∀ j, tapes (e j) = fun _ => none) (hheads : ∀ j, heads (e j) = 0) :
-    ∃ q : (tm.extendTapes e).RunPath input, q.head = ⟨some tm.q₀, 1, tapes, heads, pre⟩ ∧
-      q.last = embed e (p.last.prependOutput pre) tapes heads ∧ q.length = p.length ∧
-      q.space ≤ p.space + (k' - k) :=
-  ⟨(p.map (tm.prependOutputHom pre)).map (embedHom tm e tapes heads),
-    by simpa [hh, Cfg.prependOutput] using
-      embed_eq_of_forall_embed e ((tm.initCfg input).prependOutput pre) htapes hheads,
-    rfl, rfl, space_map_embedHom_le ..⟩
 
 /-- **A run inside a larger machine.** A run of `tm` is a run of `tm.extendTapes e` on the tapes
 selected by `e`. The other tapes and heads are left as they are. -/
