@@ -29,6 +29,7 @@ second.
 * `Turing.MultiTapeTM.exists_runPath_seq`: run paths compose, and the composed path visits only
   cells that the two paths visit.
 * `Turing.MultiTapeTM.runsWithin_seq`: runs within given cells compose, their step bounds adding.
+* `Turing.MultiTapeTM.Transforms.seq`: the same for runs stated on the tapes.
 * `Turing.MultiTapeTM.transformsTapes_seq`: transformations compose, bounds adding.
 * `Turing.MultiTapeTM.seqAll`: a family of machines run one after the other, and
   `Turing.MultiTapeTM.runsWithin_seqAll`: their runs compose.
@@ -90,6 +91,13 @@ theorem runsWithin_seq {S : Fin k → Finset ℤ} {c c' : Cfg k Symbol State₀ 
   obtain h | h := Finset.mem_union.mp (hv i (p.mem_visitedByTapeHead.mpr ⟨d, hd, rfl⟩)) <;>
     obtain ⟨d', hd', hd⟩ := (MultiTapeNTM.RunPath.mem_visitedByTapeHead _).mp h
   exacts [hd ▸ hp₀ d' hd' i, hd ▸ hp₁ d' hd' i]
+
+/-- **Machines in sequence.** If `tm₀` transforms the tapes `d` into `d'` and `tm₁` transforms `d'`
+into `d''`, then `tm₀.seq tm₁` transforms `d` into `d''`, and the step bounds add. -/
+theorem Transforms.seq {S : Fin k → Finset ℤ} {d d' d'' : Tapes k Symbol input} {t₀ t₁ : ℕ}
+    (h₀ : tm₀.Transforms S d d' t₀) (h₁ : tm₁.Transforms S d' d'' t₁) :
+    (tm₀.seq tm₁).Transforms S d d'' (t₀ + t₁) :=
+  runsWithin_seq h₀ rfl h₁
 
 /-- **Sequential composition of transformations.** If the postcondition of the first
 transformation implies the precondition of the second, the composed machine performs the two

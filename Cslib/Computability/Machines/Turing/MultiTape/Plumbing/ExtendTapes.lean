@@ -37,6 +37,7 @@ maps to a run path of the larger machine.
 * `Turing.MultiTapeTM.space_map_embedHom_le`: the space bound for a mapped path.
 * `Turing.MultiTapeTM.runsWithin_extendTapes`: a run within given cells, run inside the machine
   with extended tapes.
+* `Turing.MultiTapeTM.Transforms.extendTapes`: the same for a run stated on the tapes.
 * `Turing.MultiTapeTM.oneTapeCfg`: the one-tape view of a configuration.
 * `Turing.MultiTapeTM.runFrom_tapeEmb`: the run of a one-tape machine placed on work tape `i`.
 * `Turing.MultiTapeTM.TransformsTapes.tapeEmb`: a one-tape specification, read on tape `i`.
@@ -187,6 +188,33 @@ public theorem runsWithin_extendTapes {tm : MultiTapeTM k Symbol State} (e : Fin
     · obtain ⟨j, rfl⟩ := hl
       simpa using hS j (hd j)
     · simpa [hl] using hT l hl
+
+/-- The tapes selected by `e`. -/
+@[expose, simps -fullyApplied]
+public def _root_.Turing.Tapes.restrict (e : Fin k ↪ Fin k') (d : Tapes k' Symbol input) :
+    Tapes k Symbol input :=
+  ⟨d.inputPos, fun j => d.workTapes (e j), fun j => d.workTapePos (e j), d.output⟩
+
+/-- **A machine on some of the tapes.** If `tm` transforms the tapes of `D` selected by `e` into
+those of `D'`, and `D'` is `D` on the other tapes, then `tm.extendTapes e` transforms `D` into
+`D'`. -/
+public theorem Transforms.extendTapes {tm : MultiTapeTM k Symbol State} (e : Fin k ↪ Fin k')
+    {S : Fin k → Finset ℤ} {D D' : Tapes k' Symbol input} {T : Fin k' → Finset ℤ} {t : ℕ}
+    (h : tm.Transforms S (D.restrict e) (D'.restrict e) t)
+    (hD : ∀ l ∉ Set.range e, D'.workTapes l = D.workTapes l ∧ D'.workTapePos l = D.workTapePos l)
+    (hS : ∀ j, S j ⊆ T (e j)) (hT : ∀ l ∉ Set.range e, D.workTapePos l ∈ T l) :
+    (tm.extendTapes e).Transforms T D D' t := by
+  have h' := runsWithin_extendTapes e h D.workTapes D.workTapePos hS hT
+  have hD' : embed e ((D'.restrict e).cfg (none : Option State)) D.workTapes D.workTapePos =
+      D'.cfg none := by
+    refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> by_cases hl : l ∈ Set.range e
+    · obtain ⟨j, rfl⟩ := hl
+      simp
+    · simp [hl, (hD l hl).1]
+    · obtain ⟨j, rfl⟩ := hl
+      simp
+    · simp [hl, (hD l hl).2]
+  rwa [embed_eq_of_forall_embed e _ (fun _ => rfl) fun _ => rfl, hD'] at h'
 
 end Space
 

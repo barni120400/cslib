@@ -76,12 +76,12 @@ theorem exists_runPath_tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol S
   obtain ⟨P, hPhead, hPlast, hPt, hPS⟩ := runsWithin_seq (runsWithin_seq
     ((runsWithin_track tm mark origin hhead hlast).mono
       (by simpa [Fin.forall_fin_add] using hS) le_rfl) rfl h₂) rfl
-    (runsWithin_rewindInput _ h₂.workTapePos_mem_right)
+    (transforms_rewindInput (Cfg.tapes _) h₂.workTapePos_mem_right)
   refine ⟨P, hPhead.trans ?_, hPlast.trans ?_, hPt.trans ?_, (P.space_le_sum_card hPS).trans ?_⟩
   · rw [← Cfg.init_eq_wordsCfg]
     rfl
   · simp [wordsCfg, Cfg.withHelpers, Cfg.mapState]
-  · simp only [Cfg.mapState_inputPos, Cfg.withHelpers_inputPos]
+  · simp only [Cfg.tapes_inputPos, Cfg.withHelpers_inputPos]
     lia
   · have hsum := Finset.sum_le_sum fun i (_ : i ∈ Finset.univ) => hcard i
     simp only [Fin.sum_univ_add, Fin.append_left, Fin.append_right]

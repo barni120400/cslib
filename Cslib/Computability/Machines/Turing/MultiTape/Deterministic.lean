@@ -34,6 +34,7 @@ We define a number of structures and concepts related to multi-tape Turing machi
 * `adapt`: the machine run through an adapter
 * `combine`: two machines on the same tapes combined into one
 * `step`, `runFrom`: the successor configuration and iteration of this function
+* `Transforms`: a halting run from the initial state, stated on the tapes
 * `MultiTapeNTM.RunPath.ofDeterministic`, `MultiTapeNTM.ComputationPath.ofDeterministic`:
     paths of a given length from an arbitrary or initial configuration
 * `Computes`: the machine halts with the given output on an input
@@ -366,6 +367,39 @@ lemma runFrom_eq_of_halt
     tm.runFrom cfg t = tm.runFrom cfg τ :=
   (MultiTapeNTM.RunPath.ofDeterministic tm cfg t).last_eq_of_halted
     ⟨τ, Nat.lt_succ_of_le hle⟩ hhalt
+
+/-! ### Runs on tapes -/
+
+section Transforms
+
+variable {input : List Symbol} {S S' : Fin k → Finset ℤ} {d d' : Tapes k Symbol input}
+  {t t' : ℕ}
+
+/-- `tm.Transforms S d d' t`: started in its initial state on the tapes `d`, the machine halts on
+the tapes `d'` within `t` steps, the head of each work tape `i` staying in the cells `S i`. -/
+def Transforms (tm : MultiTapeTM k Symbol State) (S : Fin k → Finset ℤ)
+    (d d' : Tapes k Symbol input) (t : ℕ) : Prop :=
+  tm.RunsWithin S (d.cfg (some tm.q₀)) (d'.cfg none) t
+
+/-- A run from the initial state to a halted configuration transforms the tapes. -/
+lemma _root_.Turing.MultiTapeNTM.RunsWithin.transforms {c c' : Cfg k Symbol State input}
+    (h : tm.RunsWithin S c c' t) (hc : c.state = some tm.q₀) (hc' : c'.Halted) :
+    tm.Transforms S c.tapes c'.tapes t := by
+  rw [Transforms, ← hc, ← show c'.state = none from hc']
+  exact h
+
+/-- The cells and the step bound can be enlarged. -/
+lemma Transforms.mono (h : tm.Transforms S d d' t) (hS : ∀ i, S i ⊆ S' i) (ht : t ≤ t') :
+    tm.Transforms S' d d' t' :=
+  MultiTapeNTM.RunsWithin.mono h hS ht
+
+/-- The deterministic run transforms the tapes it starts on into the tapes it halts on. -/
+lemma Transforms.of_runFrom (h : tm.runFrom (d.cfg (some tm.q₀)) t = d'.cfg none)
+    (hS : ∀ n i, (tm.runFrom (d.cfg (some tm.q₀)) n).workTapePos i ∈ S i) :
+    tm.Transforms S d d' t :=
+  ⟨.ofDeterministic tm _ t, rfl, h, le_rfl, by rintro _ ⟨n, rfl⟩ i; exact hS n i⟩
+
+end Transforms
 
 /-- A deterministic machine halted after `t` steps satisfies the shared time bound. -/
 lemma runsInTime_of_halted {input : List Symbol} {t : ℕ}
