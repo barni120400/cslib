@@ -44,11 +44,8 @@ theorem append_one_one (a b : Fin 1 → α) : append a b 1 = b 0 :=
 
 /-- Appending two constant tuples with the same value gives a constant tuple. -/
 @[simp]
-theorem append_const (a : α) : append (fun _ : Fin m => a) (fun _ : Fin n => a) = fun _ => a := by
-  funext j
-  cases j using addCases with
-  | left i => exact append_left _ _ i
-  | right i => exact append_right _ _ i
+theorem append_const (a : α) : append (fun _ : Fin m => a) (fun _ : Fin n => a) = fun _ => a :=
+  append_castAdd_natAdd (f := fun _ => a)
 
 /-- Entrywise membership is preserved by `Fin.append`. -/
 theorem append_mem_append {α γ : Type*} [Membership α γ] {a : Fin m → α} {b : Fin n → α}
