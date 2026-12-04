@@ -64,29 +64,21 @@ theorem runsWithin_tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State
       (wordsCfg input (some (tidy tm mark origin).q₀) (fun _ => []) [])
       (wordsCfg input none (fun _ => []) p.last.output)
       (2 * p.length + 3 * p.space + 6 * k + 5) := by
-  have h0 (i : Fin k) : 0 ∈ p.visitedByTapeHead i := by
-    simpa [hhead] using p.mem_visitedByTapeHead.mpr ⟨_, p.head_mem, rfl⟩
   have hS (i : Fin k) : p.visitedByTapeHead i ⊆ Finset.Icc (l i - 1) (r i + 1) :=
     hV i ▸ Finset.Icc_subset_Icc (by lia) (by lia)
-  have h₁ := runsWithin_track tm mark origin hhead hlast
+  have hin : (p.last.inputPos : ℕ) ≤ 1 + p.length := by
+    simpa [hhead, add_comm] using inputPos_last_runPath_le p
   have h₂ := runsWithin_cleanAll hmo hhead l r hV
-  have h₃ := runsWithin_rewindInput
-    (S := Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1)) fun i =>
-      Finset.Icc (l i - 1) (r i + 1))
-    (Cfg.withHelpers (State := SeqAllState ((((Unit ⊕ Unit) ⊕ Unit) ⊕ Unit) ⊕ Unit) k)
-      ⟨none, p.last.inputPos, fun _ _ => none, fun _ => 0, p.last.output⟩ fun _ _ => none)
-    (Cfg.workTapePos_withHelpers_mem (fun i => hS i (h0 i)) _)
+  -- `track`, then `cleanAll`, then the input head is rewound
   obtain ⟨P, hPhead, hPlast, hPt, hPS⟩ := runsWithin_seq (runsWithin_seq
-    (h₁.mono (by simpa [Fin.forall_fin_add] using hS) le_rfl) rfl h₂) rfl h₃
+    ((runsWithin_track tm mark origin hhead hlast).mono
+      (by simpa [Fin.forall_fin_add] using hS) le_rfl) rfl h₂) rfl
+    (runsWithin_rewindInput _ h₂.workTapePos_mem_right)
   refine ⟨P, hPhead.trans ?_, hPlast.trans ?_, hPt.trans ?_, hPS⟩
   · rw [← Cfg.init_eq_wordsCfg]
     rfl
   · simp [wordsCfg, Cfg.withHelpers, Cfg.mapState]
-  · have hin : (p.last.inputPos : ℕ) ≤ 1 + p.length := by
-      simpa [hhead, add_comm] using inputPos_last_runPath_le p
-    simp only [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, Finset.card_univ,
-      Fintype.card_fin, smul_eq_mul, Cfg.withHelpers_inputPos]
-    change _ + (3 * p.space + k * 6 + 1) + _ ≤ _
+  · simp only [Cfg.mapState_inputPos, Cfg.withHelpers_inputPos]
     lia
 
 /-- **Every computation can be made tidy.** If `tm` computes `output` from `input` in time `t` and

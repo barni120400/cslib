@@ -32,17 +32,10 @@ noncomputable def cleanAll (k : ℕ) (mark : Symbol) :
     MultiTapeTM (k + k) Symbol (SeqAllState ((((Unit ⊕ Unit) ⊕ Unit) ⊕ Unit) ⊕ Unit) k) :=
   seqAll k fun i => (cleanPair mark).extendTapes (pairEmb i)
 
-/-- Replacing entry `i` by `b`, in a tuple whose entries before `i` are `b`. -/
-private lemma update_ite_lt {α : Type*} (f : Fin k → α) (b : α) (i : Fin k) :
-    Function.update (fun j : Fin k => if j < i then b else f j) i b =
-      fun j : Fin k => if (j : ℕ) < i + 1 then b else f j := by
-  funext j
-  grind [Function.update_apply]
-
 /-- **The run of `cleanAll`.** After a run path of `tm` from its initial configuration, with each
 helper tape `i` marking the cells `l i, …, r i` that the head of work tape `i` visits, the machine
-halts with all tapes blank and all heads on cell `0`. Its heads stay within `l i - 1, …, r i + 1`.
--/
+halts with all tapes blank and all heads on cell `0`. It takes three steps per visited cell and
+`6 * k + 1` more, and its heads stay within `l i - 1, …, r i + 1`. -/
 theorem runsWithin_cleanAll (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State}
     {p : tm.RunPath input} (hhead : p.head = tm.initCfg input) (l r : Fin k → ℤ)
     (hV : ∀ i, p.visitedByTapeHead i = Finset.Icc (l i) (r i)) :
@@ -52,38 +45,18 @@ theorem runsWithin_cleanAll (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol S
         (some (cleanAll k mark).q₀))
       (Cfg.withHelpers ⟨none, p.last.inputPos, fun _ _ => none, fun _ => 0, p.last.output⟩
         fun _ _ => none)
-      (∑ i, (3 * (p.visitedByTapeHead i).card + 6) + 1) := by
-  -- the marked cells contain cell `0`, the heads and every non-blank cell
+      (3 * p.space + 6 * k + 1) := by
   have hmem (d : Cfg k Symbol State input) (hd : d ∈ p) (i : Fin k) :
-      d.workTapePos i ∈ Finset.Icc (l i) (r i) :=
-    hV i ▸ p.mem_visitedByTapeHead.mpr ⟨d, hd, rfl⟩
-  have h0 (i : Fin k) : 0 ∈ Finset.Icc (l i) (r i) := by simpa [hhead] using hmem _ p.head_mem i
-  have htape (i : Fin k) (z : ℤ) (hz : p.last.workTapes i z ≠ none) : z ∈ Finset.Icc (l i) (r i) :=
-    hV i ▸ p.mem_visitedByTapeHead_of_workTapes_ne (by rw [hhead]; exact hz)
-  simp only [hV]
-  -- the configuration in which the pairs before `j` are clean
-  let B (j : ℕ) : Cfg k Symbol Unit input :=
-    ⟨none, p.last.inputPos, fun i => if (i : ℕ) < j then fun _ => none else p.last.workTapes i,
-      fun i => if (i : ℕ) < j then 0 else p.last.workTapePos i, p.last.output⟩
-  let H (j : ℕ) (i : Fin k) : ℤ → Option Symbol :=
-    if (i : ℕ) < j then fun _ => none else markedTape mark origin (Finset.Icc (l i) (r i))
-  have hB (j : ℕ) (i : Fin k) : (B j).workTapePos i ∈ Finset.Icc (l i - 1) (r i + 1) := by
-    have := h0 i
-    have := hmem _ p.last_mem i
-    simp only [B, Finset.mem_Icc] at *
-    split_ifs <;> lia
-  have h := runsWithin_seqAll (fun i => (cleanPair mark).extendTapes (pairEmb i))
-    (fun j => (B j).withHelpers (H j)) (fun i => 3 * (Finset.Icc (l i) (r i)).card + 6)
-    (S := Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1)) fun i =>
-      Finset.Icc (l i - 1) (r i + 1))
-    (fun i => by
-      have h := runsWithin_extendTapes_pairEmb i ((B i).withState (some (cleanPair mark).q₀)) (H i)
-        (S := fun i => Finset.Icc (l i - 1) (r i + 1))
-        (by simpa [B, H, Cfg.withState] using
-          runsWithin_cleanPair hmo (h0 i) (hmem _ p.last_mem i) (htape i))
-        (hB i)
-      simpa [B, H, update_ite_lt, Cfg.withHelpers, Cfg.withState] using h)
-    (Cfg.workTapePos_withHelpers_mem (hB 0) _)
-  simpa [B, H, cleanAll, Cfg.withHelpers, Cfg.withState] using h
+      d.workTapePos i ∈ p.visitedByTapeHead i := p.mem_visitedByTapeHead.mpr ⟨d, hd, rfl⟩
+  refine (runsWithin_seqAll_pairEmb p.last _ _ _ _ (fun i => 3 * (p.visitedByTapeHead i).card + 6)
+    fun i => ?_).mono (fun _ => subset_rfl) (by
+      simp [MultiTapeNTM.RunPath.space, MultiTapeNTM.RunPath.spaceUsedByTape,
+        Finset.sum_add_distrib, ← Finset.mul_sum, mul_comm])
+  have h0 := hmem _ p.head_mem i
+  have hx := hmem _ p.last_mem i
+  have htape (z : ℤ) (hz : p.last.workTapes i z ≠ none) : z ∈ p.visitedByTapeHead i :=
+    p.mem_visitedByTapeHead_of_workTapes_ne (by rw [hhead]; exact hz)
+  rw [hV i] at h0 hx htape ⊢
+  exact runsWithin_cleanPair hmo (by simpa [hhead] using h0) hx htape
 
 end Turing.MultiTapeTM
