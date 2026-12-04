@@ -56,7 +56,7 @@ theorem runsWithin_markHeads (s : Option Symbol) (c : Cfg k Symbol State input)
     (hS : ∀ i, c.workTapePos i ∈ S i) :
     (markHeads k s).RunsWithin (Fin.append S S) ((c.withHelpers helpers).withState (some ()))
       ((c.withHelpers fun i => markCell s (helpers i) (c.workTapePos i)).withState none) 1 := by
-  have hS' := Cfg.workTapePos_withHelpers_mem hS helpers
+  have hS' := Fin.append_mem_append hS hS
   refine .single (step_iff.mpr ?_) hS' hS'
   rw [show (c.withHelpers helpers).withState (some ()) = (c.withState (some ())).withHelpers helpers
     from rfl, step_of_state rfl, markHeads, tr_ofTr, Cfg.workTapeSymbols_withHelpers,
