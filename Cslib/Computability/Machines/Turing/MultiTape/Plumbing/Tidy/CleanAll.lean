@@ -82,6 +82,7 @@ theorem runsWithin_cleanAll (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol S
         (by simpa [B, H, Cfg.withState] using
           runsWithin_cleanPair hmo (h0 i) (hmem _ p.last_mem i) (htape i))
         (hB i)
+      rw [embed_pairEmb] at h
       simpa [B, H, update_ite_lt, Cfg.withHelpers, Cfg.withState] using h)
     (Cfg.workTapePos_withHelpers_mem (hB 0) _)
   simpa [B, H, cleanAll, Cfg.withHelpers, Cfg.withState] using h
