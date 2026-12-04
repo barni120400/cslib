@@ -31,7 +31,8 @@ tape `i` and helper tape `i` of a machine with `k` work tapes and their helper t
 
 namespace Turing.MultiTapeTM
 
-variable {k : ℕ} {Symbol State State' : Type*} {input : List Symbol}
+variable {k : ℕ} {Symbol State State' : Type*} {input : List Symbol} {q : Option State}
+  {ip : Fin (input.length + 2)} {tape helper : ℤ → Option Symbol} {x : ℤ} {out : List Symbol}
 
 /-- The embedding that places a work tape and its helper tape on work tape `i` and helper tape `i`
 of `k` work tapes with helper tapes. -/
@@ -70,8 +71,7 @@ lemma partialInv_pairEmb_addNat (i j : Fin k) :
 /-- **A pair placed on pair `i`.** A pair, placed on pair `i` of a configuration with helper
 tapes, replaces its work tape `i`, head `i` and helper tape `i`. -/
 theorem embed_pairEmb (i : Fin k) (c : Cfg k Symbol State' input)
-    (helpers : Fin k → ℤ → Option Symbol) (q : Option State) (ip : Fin (input.length + 2))
-    (tape helper : ℤ → Option Symbol) (x : ℤ) (out : List Symbol) :
+    (helpers : Fin k → ℤ → Option Symbol) :
     embed (pairEmb i) (pairCfg q ip tape helper x out) (c.withHelpers helpers).workTapes
         (c.withHelpers helpers).workTapePos =
       Cfg.withHelpers ⟨q, ip, Function.update c.workTapes i tape,
@@ -83,9 +83,8 @@ theorem embed_pairEmb (i : Fin k) (c : Cfg k Symbol State' input)
 configuration with helper tapes, is a run of `tm.extendTapes (pairEmb i)` from that configuration.
 It replaces pair `i` and leaves the other tapes and heads as they are. -/
 private theorem runsWithin_extendTapes_pairEmb {tm : MultiTapeTM (1 + 1) Symbol State} (i : Fin k)
-    (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol) {q : Option State}
-    {ip : Fin (input.length + 2)} {tape helper : ℤ → Option Symbol} {x : ℤ} {out : List Symbol}
-    {t : ℕ} {S : Fin k → Finset ℤ}
+    (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol) {t : ℕ}
+    {S : Fin k → Finset ℤ}
     (h : tm.RunsWithin (fun _ => S i)
       (pairCfg c.state c.inputPos (c.workTapes i) (helpers i) (c.workTapePos i) c.output)
       (pairCfg q ip tape helper x out) t)
