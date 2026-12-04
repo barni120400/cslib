@@ -230,6 +230,11 @@ lemma workTapePos_mem_right (h : ntm.RunsWithin S c c' t) (i : Fin k) : c'.workT
   let ⟨p, _, hlast, _, hp⟩ := h
   hlast ▸ hp _ p.last_mem i
 
+/-- A run path is a run within the cells that it visits. -/
+lemma _root_.Turing.MultiTapeNTM.RunPath.runsWithin (p : ntm.RunPath input) :
+    ntm.RunsWithin p.visitedByTapeHead p.head p.last p.length :=
+  ⟨p, rfl, rfl, le_rfl, fun d hd _ => p.mem_visitedByTapeHead.mpr ⟨d, hd, rfl⟩⟩
+
 /-- A step-preserving map of configurations maps a run to a run. -/
 lemma map {T : Fin k' → Finset ℤ} (h : ntm.RunsWithin S c c' t)
     (f : (ntm.stepRel input).Hom (ntm'.stepRel input'))
