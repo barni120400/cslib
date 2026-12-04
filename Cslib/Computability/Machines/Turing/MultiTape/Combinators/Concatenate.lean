@@ -34,38 +34,6 @@ noncomputable def concatenate (tm₁ : MultiTapeTM k₁ Symbol State₁)
     ((rewindInput Symbol).extendTapes (noTapes (k₁ + k₂)))).seq
       (tm₂.extendTapes (Fin.natAddEmb k₁))
 
-namespace Concatenate
-
-variable {input : List Symbol}
-
-/-- First phase: the first machine runs on the first `k₁` tapes, the other tapes stay blank. -/
-private theorem first_phase {tm : MultiTapeTM k₁ Symbol State₁} {p : tm.RunPath input}
-    (hh : p.head = tm.initCfg input) :
-    ∃ q : (tm.extendTapes (Fin.castAddEmb k₂)).RunPath input,
-      q.head = (tm.extendTapes (Fin.castAddEmb k₂)).initCfg input ∧
-      q.last = embed (Fin.castAddEmb k₂) p.last (fun _ _ => none) (fun _ => 0) ∧
-      q.length = p.length ∧ q.space ≤ p.space + k₂ := by
-  simpa [Cfg.prependOutput] using exists_runPath_extendTapes (Fin.castAddEmb k₂) hh []
-    (tapes := fun _ _ => none) (heads := fun _ => 0) (fun _ => rfl) fun _ => rfl
-
-/-- Third phase: the second machine runs on the last `k₂` tapes, which the first phase left blank,
-and appends to the output `c.output` of the first phase. -/
-private theorem third_phase {tm : MultiTapeTM k₂ Symbol State₂} {p : tm.RunPath input}
-    (hh : p.head = tm.initCfg input) (c : Cfg k₁ Symbol State₁ input) :
-    let c' := embed (Fin.castAddEmb k₂) c (fun _ _ => none) (fun _ => 0)
-    ∃ q : (tm.extendTapes (Fin.natAddEmb k₁)).RunPath input,
-      q.head = ⟨some tm.q₀, 1, c'.workTapes, c'.workTapePos, c.output⟩ ∧
-      q.last =
-        embed (Fin.natAddEmb k₁) (p.last.prependOutput c.output) c'.workTapes c'.workTapePos ∧
-      q.length = p.length ∧ q.space ≤ p.space + k₁ := by
-  have h (j : Fin k₂) : Fin.natAddEmb k₁ j ∉ Set.range (Fin.castAddEmb k₂) := by
-    simp [Fin.castAdd_ne_natAdd]
-  simpa using exists_runPath_extendTapes (Fin.natAddEmb k₁) hh c.output
-    (fun j => embed_workTapes_of_notMem_range _ c _ _ (h j))
-    fun j => embed_workTapePos_of_notMem_range _ c _ _ (h j)
-
-end Concatenate
-
 /-- Concatenating two computations preserves additive space bounds. Rewinding costs at most the
 first computation's time plus two steps. The space estimate adds the bounds for running the
 first machine, rewinding the input, and running the second machine. This counts some work-tape
@@ -78,22 +46,38 @@ theorem ComputesInTimeAndSpace.concatenate {tm₁ : MultiTapeTM k₁ Symbol Stat
       (2 * t₁ + t₂ + 2) (s₁ + s₂ + 2 * (k₁ + k₂)) := by
   obtain ⟨p₁, hh₁, halt₁, rfl, ht₁, hs₁⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h₁
   obtain ⟨p₂, hh₂, halt₂, rfl, ht₂, hs₂⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h₂
-  -- the three phases: run `tm₁`, rewind the input, run `tm₂`
-  obtain ⟨pa, hha, hla, hta, hsa⟩ := Concatenate.first_phase (k₂ := k₂) hh₁
-  obtain ⟨pr, hhr, hlr, htr, hsr⟩ := exists_runPath_rewindInput pa.last
-  obtain ⟨pb, hhb, hlb, htb, hsb⟩ := Concatenate.third_phase hh₂ p₁.last
-  -- their paths compose
-  obtain ⟨par, hhar, hlar, htar, hsar, -⟩ :=
-    exists_runPath_seq (p₁ := pr) (by simpa [hla, Cfg.Halted] using halt₁) hhr
-  obtain ⟨p, hh, hl, ht, hs, -⟩ := exists_runPath_seq (p₀ := par) (p₁ := pb)
-    (by rw [hlar, hlr]; rfl) (by rw [hhb, hlar, hlr, hla]; rfl)
+  have h0₁ (i : Fin k₁) : (0 : ℤ) ∈ p₁.visitedByTapeHead i :=
+    p₁.mem_visitedByTapeHead.mpr ⟨_, p₁.head_mem, by rw [hh₁]; rfl⟩
+  have h0₂ (j : Fin k₂) : (0 : ℤ) ∈ p₂.visitedByTapeHead j :=
+    p₂.mem_visitedByTapeHead.mpr ⟨_, p₂.head_mem, by rw [hh₂]; rfl⟩
+  -- run `tm₁` on the first tapes, rewind the input, run `tm₂` on the last tapes
+  have ha := runsWithin_extendTapes (Fin.castAddEmb k₂) p₁.runsWithin (fun _ _ => none)
+    (fun _ => 0) (T := Fin.append p₁.visitedByTapeHead p₂.visitedByTapeHead) (by simp)
+    fun l _ => by simpa using Fin.append_mem_append h0₁ h0₂ l
+  let c := embed (Fin.castAddEmb k₂) p₁.last (fun _ _ => none) fun _ => 0
+  have hr := runsWithin_rewindInput c ha.workTapePos_mem_right
+  have hj (j : Fin k₂) : Fin.natAddEmb k₁ j ∉ Set.range (Fin.castAddEmb k₂) := by
+    simp [Fin.castAdd_ne_natAdd]
+  have hb := runsWithin_extendTapes (Fin.natAddEmb k₁)
+    (p₂.runsWithin.map (tm₂.prependOutputHom p₁.last.output) fun _ hd => hd) c.workTapes
+    c.workTapePos (by simp) fun l _ => ha.workTapePos_mem_right l
+  rw [hh₂, MultiTapeNTM.prependOutputHom_apply, embed_eq_of_forall_embed _ _
+    (fun j => embed_workTapes_of_notMem_range _ _ _ _ (hj j))
+    fun j => embed_workTapePos_of_notMem_range _ _ _ _ (hj j)] at hb
+  simp only [Cfg.prependOutput, MultiTapeNTM.initCfg, Cfg.init, List.append_nil] at hb
+  obtain ⟨P, hPhead, hPlast, hPt, hPS⟩ := runsWithin_seq (runsWithin_seq ha halt₁ hr) rfl hb
   have hin : p₁.last.inputPos.val ≤ 1 + p₁.length := by
     simpa [hh₁, add_comm] using inputPos_last_runPath_le p₁
-  simp only [hla, embed_inputPos] at htr
   rw [MultiTapeTM.concatenate, computesInTimeAndSpace_iff_exists_runPath]
-  -- time: `t₁ + (t₁ + 2) + t₂`, space: `(s₁ + k₂) + (k₁ + k₂) + (s₂ + k₁)`
-  exact ⟨p, by rw [hh, hhar, hha]; rfl, by simpa [hl, hlb, Cfg.Halted] using halt₂,
-    by simp [hl, hlb], by grind, by grind⟩
+  refine ⟨P, hPhead.trans ?_, by simpa [hPlast, Cfg.Halted] using halt₂, by simp [hPlast, c],
+    hPt.trans ?_, (P.space_le_sum_card hPS).trans ?_⟩
+  · rw [hh₁, embed_eq_of_forall_embed _ _ (fun _ => rfl) fun _ => rfl]
+    rfl
+  · simp only [c, embed_inputPos]
+    lia
+  · simp only [Fin.sum_univ_add, Fin.append_left, Fin.append_right]
+    change p₁.space + p₂.space ≤ _
+    lia
 
 /-- Compute a function whose encoded output is the concatenation of two computed outputs.
 The input encoding is shared; the output types and encodings may differ. -/
