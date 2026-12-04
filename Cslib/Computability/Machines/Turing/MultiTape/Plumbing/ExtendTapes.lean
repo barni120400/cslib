@@ -35,9 +35,8 @@ maps to a run path of the larger machine.
 ## Main results
 
 * `Turing.MultiTapeTM.space_map_embedHom_le`: the space bound for a mapped path.
-* `Turing.MultiTapeTM.runsWithin_extendTapes`: a run within given cells, run inside the machine
+* `Turing.MultiTapeTM.Transforms.extendTapes`: a run on the selected tapes, run inside the machine
   with extended tapes.
-* `Turing.MultiTapeTM.Transforms.extendTapes`: the same for a run stated on the tapes.
 * `Turing.MultiTapeTM.oneTapeCfg`: the one-tape view of a configuration.
 * `Turing.MultiTapeTM.runFrom_tapeEmb`: the run of a one-tape machine placed on work tape `i`.
 * `Turing.MultiTapeTM.TransformsTapes.tapeEmb`: a one-tape specification, read on tape `i`.
@@ -176,19 +175,6 @@ public lemma space_map_embedHom_le (tm : MultiTapeTM k Symbol State) (e : Fin k 
     (fun c _ => embed_workTapePos_embed e c extraTapes extraPos)
     fun c _ l hl => by simp [hl]
 
-/-- **A run inside a larger machine.** A run of `tm` is a run of `tm.extendTapes e` on the tapes
-selected by `e`. The other tapes and heads are left as they are. -/
-public theorem runsWithin_extendTapes {tm : MultiTapeTM k Symbol State} (e : Fin k ↪ Fin k')
-    {S : Fin k → Finset ℤ} {c c' : Cfg k Symbol State input} {t : ℕ} (h : tm.RunsWithin S c c' t)
-    (tapes : Fin k' → ℤ → Option Symbol) (heads : Fin k' → ℤ) {T : Fin k' → Finset ℤ}
-    (hS : ∀ j, S j ⊆ T (e j)) (hT : ∀ l ∉ Set.range e, heads l ∈ T l) :
-    (tm.extendTapes e).RunsWithin T (embed e c tapes heads) (embed e c' tapes heads) t := by
-  simpa using h.map (embedHom tm e tapes heads) (T := T) fun d hd l => by
-    by_cases hl : l ∈ Set.range e
-    · obtain ⟨j, rfl⟩ := hl
-      simpa using hS j (hd j)
-    · simpa [hl] using hT l hl
-
 /-- The tapes selected by `e`. -/
 @[expose, simps -fullyApplied]
 public def _root_.Turing.Tapes.restrict (e : Fin k ↪ Fin k') (d : Tapes k' Symbol input) :
@@ -204,7 +190,11 @@ public theorem Transforms.extendTapes {tm : MultiTapeTM k Symbol State} (e : Fin
     (hD : ∀ l ∉ Set.range e, D'.workTapes l = D.workTapes l ∧ D'.workTapePos l = D.workTapePos l)
     (hS : ∀ j, S j ⊆ T (e j)) (hT : ∀ l ∉ Set.range e, D.workTapePos l ∈ T l) :
     (tm.extendTapes e).Transforms T D D' t := by
-  have h' := runsWithin_extendTapes e h D.workTapes D.workTapePos hS hT
+  have h' := h.map (embedHom tm e D.workTapes D.workTapePos) (T := T) fun d hd l => by
+    by_cases hl : l ∈ Set.range e
+    · obtain ⟨j, rfl⟩ := hl
+      simpa using hS j (hd j)
+    · simpa [hl] using hT l hl
   have hD' : embed e ((D'.restrict e).cfg (none : Option State)) D.workTapes D.workTapePos =
       D'.cfg none := by
     refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> by_cases hl : l ∈ Set.range e
@@ -214,7 +204,8 @@ public theorem Transforms.extendTapes {tm : MultiTapeTM k Symbol State} (e : Fin
     · obtain ⟨j, rfl⟩ := hl
       simp
     · simp [hl, (hD l hl).2]
-  rwa [embed_eq_of_forall_embed e _ (fun _ => rfl) fun _ => rfl, hD'] at h'
+  rwa [embedHom_apply, embedHom_apply, embed_eq_of_forall_embed e _ (fun _ => rfl) fun _ => rfl,
+    hD'] at h'
 
 end Space
 

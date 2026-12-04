@@ -71,18 +71,16 @@ theorem exists_runPath_tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol S
     lia
   have hin : (p.last.inputPos : ℕ) ≤ 1 + p.length := by
     simpa [hhead, add_comm] using inputPos_last_runPath_le p
-  have h₂ := runsWithin_cleanAll hmo hhead l r hV
+  have h₂ := transforms_cleanAll hmo hhead l r hV
   -- `track`, then `cleanAll`, then the input head is rewound
-  obtain ⟨P, hPhead, hPlast, hPt, hPS⟩ := runsWithin_seq (runsWithin_seq
-    ((transforms_track tm mark origin hhead hlast).mono
-      (by simpa [Fin.forall_fin_add] using hS) le_rfl) rfl h₂) rfl
-    (transforms_rewindInput (Cfg.tapes _) h₂.workTapePos_mem_right)
+  obtain ⟨P, hPhead, hPlast, hPt, hPS⟩ := (((transforms_track tm mark origin hhead hlast).mono
+    (by simpa [Fin.forall_fin_add] using hS) le_rfl).seq h₂).seq
+    (transforms_rewindInput _ h₂.workTapePos_mem_right)
   refine ⟨P, hPhead.trans ?_, hPlast.trans ?_, hPt.trans ?_, (P.space_le_sum_card hPS).trans ?_⟩
   · rw [← Cfg.init_eq_wordsCfg]
     rfl
-  · simp [wordsCfg, Cfg.withHelpers, Cfg.mapState]
-  · simp only [Cfg.tapes_inputPos, Cfg.withHelpers_inputPos]
-    lia
+  · simp [wordsCfg, Tapes.cfg]
+  · lia
   · have hsum := Finset.sum_le_sum fun i (_ : i ∈ Finset.univ) => hcard i
     simp only [Fin.sum_univ_add, Fin.append_left, Fin.append_right]
     simp only [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
