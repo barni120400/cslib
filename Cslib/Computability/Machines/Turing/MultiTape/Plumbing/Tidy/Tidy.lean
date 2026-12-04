@@ -26,7 +26,7 @@ The time and space overhead is linear.
 ## Main results
 
 * `Turing.MultiTapeTM.tidy`: the machine.
-* `Turing.MultiTapeTM.runsWithin_tidy`: its run, following a halting run path of `tm`.
+* `Turing.MultiTapeTM.exists_runPath_tidy`: its run path, following a halting run path of `tm`.
 * `Turing.MultiTapeTM.ComputesInTimeAndSpace.tidy`: if `tm` computes an output in time `t` and
   space `s`, then `tidy tm mark origin` computes it tidily in time `2 * t + 9 * s + 5` and space
   `6 * s`.
@@ -50,22 +50,25 @@ noncomputable def tidy (tm : MultiTapeTM k Symbol State) (mark origin : Symbol) 
   ((track tm mark origin).seq (cleanAll k mark)).seq
     ((rewindInput Symbol).extendTapes (noTapes (k + k)))
 
-/-- **The run of `tidy`.** If the head of each work tape `i` visits the cells `l i, …, r i` on a
-halting run path of `tm`, then `tidy tm mark origin` runs from its initial configuration to the
-configuration with the output of the path, blank work tapes and all heads back on their starting
-cells. It takes at most twice the steps of the path, three steps per visited cell and `6 * k + 5`
-more, and its heads stay within `l i - 1, …, r i + 1`. -/
-theorem runsWithin_tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State}
+/-- **The run of `tidy`.** Along a halting run path `p` of `tm` from its initial configuration,
+`tidy tm mark origin` runs from its initial configuration to the configuration with the output of
+the path, blank work tapes and all heads back on their starting cells. It takes at most twice the
+steps of the path, three steps per visited cell and `6 * k + 5` more, and it visits at most twice
+the cells of the path and `4 * k` more. -/
+theorem exists_runPath_tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State}
     {input : List Symbol} {p : tm.RunPath input} (hhead : p.head = tm.initCfg input)
-    (hlast : p.last.Halted) (l r : Fin k → ℤ)
-    (hV : ∀ i, p.visitedByTapeHead i = Finset.Icc (l i) (r i)) :
-    (tidy tm mark origin).RunsWithin
-      (Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1)) fun i => Finset.Icc (l i - 1) (r i + 1))
-      (wordsCfg input (some (tidy tm mark origin).q₀) (fun _ => []) [])
-      (wordsCfg input none (fun _ => []) p.last.output)
-      (2 * p.length + 3 * p.space + 6 * k + 5) := by
+    (hlast : p.last.Halted) :
+    ∃ P : (tidy tm mark origin).RunPath input,
+      P.head = wordsCfg input (some (tidy tm mark origin).q₀) (fun _ => []) [] ∧
+      P.last = wordsCfg input none (fun _ => []) p.last.output ∧
+      P.length ≤ 2 * p.length + 3 * p.space + 6 * k + 5 ∧ P.space ≤ 2 * p.space + 4 * k := by
+  -- the cells each head visits form an interval; the cleanup uses one more cell on each side
+  choose l r hV using p.exists_visitedByTapeHead_eq_Icc
   have hS (i : Fin k) : p.visitedByTapeHead i ⊆ Finset.Icc (l i - 1) (r i + 1) :=
     hV i ▸ Finset.Icc_subset_Icc (by lia) (by lia)
+  have hcard (i : Fin k) : (Finset.Icc (l i - 1) (r i + 1)).card ≤ p.spaceUsedByTape i + 2 := by
+    rw [RunPath.spaceUsedByTape, hV i, Int.card_Icc, Int.card_Icc]
+    lia
   have hin : (p.last.inputPos : ℕ) ≤ 1 + p.length := by
     simpa [hhead, add_comm] using inputPos_last_runPath_le p
   have h₂ := runsWithin_cleanAll hmo hhead l r hV
@@ -74,11 +77,17 @@ theorem runsWithin_tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State
     ((runsWithin_track tm mark origin hhead hlast).mono
       (by simpa [Fin.forall_fin_add] using hS) le_rfl) rfl h₂) rfl
     (runsWithin_rewindInput _ h₂.workTapePos_mem_right)
-  refine ⟨P, hPhead.trans ?_, hPlast.trans ?_, hPt.trans ?_, hPS⟩
+  refine ⟨P, hPhead.trans ?_, hPlast.trans ?_, hPt.trans ?_, (P.space_le_sum_card hPS).trans ?_⟩
   · rw [← Cfg.init_eq_wordsCfg]
     rfl
   · simp [wordsCfg, Cfg.withHelpers, Cfg.mapState]
   · simp only [Cfg.mapState_inputPos, Cfg.withHelpers_inputPos]
+    lia
+  · have hsum := Finset.sum_le_sum fun i (_ : i ∈ Finset.univ) => hcard i
+    simp only [Fin.sum_univ_add, Fin.append_left, Fin.append_right]
+    simp only [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
+      smul_eq_mul] at hsum
+    change _ ≤ p.space + k * 2 at hsum
     lia
 
 /-- **Every computation can be made tidy.** If `tm` computes `output` from `input` in time `t` and
@@ -90,24 +99,11 @@ theorem ComputesInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k 
       (6 * s) := by
   have hk : k ≤ s := h.2.2.numTapes_le
   obtain ⟨p, hhead, hhalt, rfl, ht, hs⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h
-  choose l r hV using p.exists_visitedByTapeHead_eq_Icc
-  obtain ⟨P, hPhead, hPlast, hPt, hPS⟩ := runsWithin_tidy hmo hhead hhalt l r hV
-  refine computesTidily_iff.mpr ⟨P, hPhead, hPlast, ?_, ?_⟩
-  · change P.length ≤ _
-    change p.length ≤ t at ht
-    lia
-  · refine (P.space_le_sum_card hPS).trans ?_
-    have hcard (i : Fin k) :
-        (Finset.Icc (l i - 1) (r i + 1)).card ≤ (p.visitedByTapeHead i).card + 2 := by
-      rw [hV i, Int.card_Icc, Int.card_Icc]
-      lia
-    have hsum := Finset.sum_le_sum fun i (_ : i ∈ Finset.univ) => hcard i
-    rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
-      smul_eq_mul] at hsum
-    rw [Fin.sum_univ_add]
-    simp only [Fin.append_left, Fin.append_right]
-    change _ ≤ p.space + k * 2 at hsum
-    lia
+  obtain ⟨P, hPhead, hPlast, hPt, hPs⟩ := exists_runPath_tidy hmo hhead hhalt
+  refine computesTidily_iff.mpr ⟨P, hPhead, hPlast, ?_, by lia⟩
+  change P.length ≤ _
+  change p.length ≤ t at ht
+  lia
 
 /-- If `tm` computes a function in time `t` and space `s`, then `tidy tm mark origin` computes it
 tidily in time `2 * t + 9 * s + 5` and space `6 * s`. -/
