@@ -46,14 +46,12 @@ theorem runsWithin_cleanAll (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol S
       (Cfg.withHelpers ⟨none, p.last.inputPos, fun _ _ => none, fun _ => 0, p.last.output⟩
         fun _ _ => none)
       (3 * p.space + 6 * k + 1) := by
-  have hmem (d : Cfg k Symbol State input) (hd : d ∈ p) (i : Fin k) :
-      d.workTapePos i ∈ p.visitedByTapeHead i := p.mem_visitedByTapeHead.mpr ⟨d, hd, rfl⟩
   refine (runsWithin_seqAll_pairEmb p.last _ _ _ _ (fun i => 3 * (p.visitedByTapeHead i).card + 6)
     fun i => ?_).mono (fun _ => subset_rfl) (by
       simp [MultiTapeNTM.RunPath.space, MultiTapeNTM.RunPath.spaceUsedByTape,
         Finset.sum_add_distrib, ← Finset.mul_sum, mul_comm])
-  have h0 := hmem _ p.head_mem i
-  have hx := hmem _ p.last_mem i
+  have h0 := p.runsWithin.workTapePos_mem_left i
+  have hx := p.runsWithin.workTapePos_mem_right i
   have htape (z : ℤ) (hz : p.last.workTapes i z ≠ none) : z ∈ p.visitedByTapeHead i :=
     p.mem_visitedByTapeHead_of_workTapes_ne (by rw [hhead]; exact hz)
   rw [hV i] at h0 hx htape ⊢
