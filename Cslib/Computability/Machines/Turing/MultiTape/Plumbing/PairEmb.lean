@@ -9,6 +9,7 @@ module
 public import Mathlib.Logic.Equiv.Fin.Basic
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.ExtendTapes
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.HelperTapes
+public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Sequential
 
 /-!
 # Placing a machine on one work tape and its helper tape
@@ -102,5 +103,44 @@ theorem runsWithin_extendTapes_pairEmb {tm : MultiTapeTM (1 + 1) Symbol State} (
     fun l _ => Cfg.workTapePos_withHelpers_mem hS helpers l
   rw [pairCfg, pairCfg, embed_pairEmb, embed_pairEmb] at h
   simpa using h
+
+/-- Replacing entry `i` by `g i`, in a tuple whose entries before `i` are those of `g`. -/
+private lemma update_ite_lt {α : Type*} (f g : Fin k → α) (i : Fin k) :
+    Function.update (fun j : Fin k => if j < i then g j else f j) i (g i) =
+      fun j : Fin k => if (j : ℕ) < i + 1 then g j else f j := by
+  funext j
+  grind [Function.update_apply]
+
+/-- **Running a machine on every pair in turn.** If a machine on one work tape with its helper tape
+runs from pair `i` of a configuration to the pair `tapes' i`, `helpers' i` with heads on
+`heads' i`, for every `i`, and leaves the input head and the output as they are, then the machine
+placed on each pair in turn runs from the configuration to the configuration with these pairs. -/
+theorem runsWithin_seqAll_pairEmb {σ : Type*} {tm : MultiTapeTM (1 + 1) Symbol State}
+    (c : Cfg k Symbol σ input) (helpers tapes' helpers' : Fin k → ℤ → Option Symbol)
+    (heads' : Fin k → ℤ) (t : Fin k → ℕ) {S : Fin k → Finset ℤ}
+    (h : ∀ i, tm.RunsWithin (fun _ => S i)
+      (pairCfg (some tm.q₀) c.inputPos (c.workTapes i) (helpers i) (c.workTapePos i) c.output)
+      (pairCfg none c.inputPos (tapes' i) (helpers' i) (heads' i) c.output) (t i)) :
+    (seqAll k fun i => tm.extendTapes (pairEmb i)).RunsWithin (Fin.append S S)
+      ((c.withHelpers helpers).withState (some (seqAll k fun i => tm.extendTapes (pairEmb i)).q₀))
+      (Cfg.withHelpers ⟨none, c.inputPos, tapes', heads', c.output⟩ helpers') (∑ i, t i + 1) := by
+  -- the configuration in which the pairs before `j` are done
+  let B (j : ℕ) : Cfg k Symbol Unit input :=
+    ⟨none, c.inputPos, fun i => if (i : ℕ) < j then tapes' i else c.workTapes i,
+      fun i => if (i : ℕ) < j then heads' i else c.workTapePos i, c.output⟩
+  let H (j : ℕ) (i : Fin k) : ℤ → Option Symbol := if (i : ℕ) < j then helpers' i else helpers i
+  have hB (j : ℕ) (i : Fin k) : (B j).workTapePos i ∈ S i := by
+    have h₁ := (h i).workTapePos_mem_left 0
+    have h₂ := (h i).workTapePos_mem_right 0
+    simp only [B, pairCfg_workTapePos] at *
+    split_ifs <;> assumption
+  have hrun := runsWithin_seqAll (fun i => tm.extendTapes (pairEmb i))
+    (fun j => (B j).withHelpers (H j)) t (S := Fin.append S S)
+    (fun i => by
+      have hi := runsWithin_extendTapes_pairEmb i ((B i).withState (some tm.q₀)) (H i)
+        (by simpa [B, H, Cfg.withState] using h i) (hB i)
+      simpa [B, H, update_ite_lt, Cfg.withHelpers, Cfg.withState] using hi)
+    (Cfg.workTapePos_withHelpers_mem (hB 0) _)
+  simpa [B, H, Cfg.withHelpers, Cfg.withState] using hrun
 
 end Turing.MultiTapeTM
