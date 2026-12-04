@@ -21,10 +21,10 @@ tape `i` and helper tape `i` of a machine with `k` work tapes and their helper t
 ## Main results
 
 * `Turing.MultiTapeTM.pairEmb`: the embedding of the two tapes.
-* `Turing.MultiTapeTM.embed_pairEmb`: a configuration of the two tapes, placed on pair `i`, is the
-  configuration with helper tapes whose pair `i` is replaced.
-* `Turing.MultiTapeTM.runsWithin_extendTapes_pairEmb`: a run of the machine on pair `i` of a
-  configuration is a run of `tm.extendTapes (pairEmb i)`, with the other tapes left as they are.
+* `Turing.MultiTapeTM.embed_pairEmb`: a pair, placed on pair `i`, replaces work tape `i`, head `i`
+  and helper tape `i`.
+* `Turing.MultiTapeTM.runsWithin_seqAll_pairEmb`: a machine on one pair, run on every pair in
+  turn.
 -/
 
 @[expose] public section
@@ -67,26 +67,22 @@ lemma partialInv_pairEmb_addNat (i j : Fin k) :
       simp [Fin.exists_fin_two, pairEmb_zero, pairEmb_one, Ne.symm h, Fin.castAdd_ne_natAdd,
         -Fin.natAdd_eq_addNat])
 
-/-- **A pair placed on pair `i`.** A configuration of one work tape with its helper tape, placed
-on pair `i` of a configuration with helper tapes, is that configuration with its work tape `i`,
-head `i` and helper tape `i` replaced. -/
-theorem embed_pairEmb (i : Fin k) (c₁ : Cfg 1 Symbol State input)
-    (helper₁ : Fin 1 → ℤ → Option Symbol) (c : Cfg k Symbol State' input)
-    (helpers : Fin k → ℤ → Option Symbol) :
-    embed (pairEmb i) (c₁.withHelpers helper₁) (c.withHelpers helpers).workTapes
+/-- **A pair placed on pair `i`.** A pair, placed on pair `i` of a configuration with helper
+tapes, replaces its work tape `i`, head `i` and helper tape `i`. -/
+theorem embed_pairEmb (i : Fin k) (c : Cfg k Symbol State' input)
+    (helpers : Fin k → ℤ → Option Symbol) (q : Option State) (ip : Fin (input.length + 2))
+    (tape helper : ℤ → Option Symbol) (x : ℤ) (out : List Symbol) :
+    embed (pairEmb i) (pairCfg q ip tape helper x out) (c.withHelpers helpers).workTapes
         (c.withHelpers helpers).workTapePos =
-      Cfg.withHelpers
-        ⟨c₁.state, c₁.inputPos, Function.update c.workTapes i (c₁.workTapes 0),
-          Function.update c.workTapePos i (c₁.workTapePos 0), c₁.output⟩
-        (Function.update helpers i (helper₁ 0)) := by
+      Cfg.withHelpers ⟨q, ip, Function.update c.workTapes i tape,
+        Function.update c.workTapePos i x, out⟩ (Function.update helpers i helper) := by
   refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> cases l using Fin.addCases with
-    | _ j => by_cases hj : j = i <;> simp [embed, hj]
+    | _ j => by_cases hj : j = i <;> simp [embed, pairCfg, hj]
 
-/-- **Running a machine on pair `i`.** A run of a machine on one work tape with its helper tape,
-started on work tape `i` and helper tape `i` of a configuration with helper tapes, is a run of
-`tm.extendTapes (pairEmb i)` from that configuration. It replaces pair `i` and leaves the other
-tapes and heads as they are. -/
-theorem runsWithin_extendTapes_pairEmb {tm : MultiTapeTM (1 + 1) Symbol State} (i : Fin k)
+/-- A run of a machine on one work tape with its helper tape, started on pair `i` of a
+configuration with helper tapes, is a run of `tm.extendTapes (pairEmb i)` from that configuration.
+It replaces pair `i` and leaves the other tapes and heads as they are. -/
+private theorem runsWithin_extendTapes_pairEmb {tm : MultiTapeTM (1 + 1) Symbol State} (i : Fin k)
     (c : Cfg k Symbol State input) (helpers : Fin k → ℤ → Option Symbol) {q : Option State}
     {ip : Fin (input.length + 2)} {tape helper : ℤ → Option Symbol} {x : ℤ} {out : List Symbol}
     {t : ℕ} {S : Fin k → Finset ℤ}
@@ -100,8 +96,8 @@ theorem runsWithin_extendTapes_pairEmb {tm : MultiTapeTM (1 + 1) Symbol State} (
   have h := runsWithin_extendTapes (pairEmb i) h (c.withHelpers helpers).workTapes
     (c.withHelpers helpers).workTapePos (T := Fin.append S S)
     (by simp [Fin.forall_fin_two, pairEmb_zero, pairEmb_one])
-    fun l _ => Cfg.workTapePos_withHelpers_mem hS helpers l
-  rw [pairCfg, pairCfg, embed_pairEmb, embed_pairEmb] at h
+    fun l _ => Fin.append_mem_append hS hS l
+  rw [embed_pairEmb, embed_pairEmb] at h
   simpa using h
 
 /-- Replacing entry `i` by `g i`, in a tuple whose entries before `i` are those of `g`. -/
@@ -140,7 +136,7 @@ theorem runsWithin_seqAll_pairEmb {σ : Type*} {tm : MultiTapeTM (1 + 1) Symbol 
       have hi := runsWithin_extendTapes_pairEmb i ((B i).withState (some tm.q₀)) (H i)
         (by simpa [B, H, Cfg.withState] using h i) (hB i)
       simpa [B, H, update_ite_lt, Cfg.withHelpers, Cfg.withState] using hi)
-    (Cfg.workTapePos_withHelpers_mem (hB 0) _)
+    (Fin.append_mem_append (hB 0) (hB 0))
   simpa [B, H, Cfg.withHelpers, Cfg.withState] using hrun
 
 end Turing.MultiTapeTM
