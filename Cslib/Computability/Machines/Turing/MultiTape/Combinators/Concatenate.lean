@@ -50,30 +50,37 @@ theorem ComputesInTimeAndSpace.concatenate {tm₁ : MultiTapeTM k₁ Symbol Stat
     p₁.mem_visitedByTapeHead.mpr ⟨_, p₁.head_mem, by rw [hh₁]; rfl⟩
   have h0₂ (j : Fin k₂) : (0 : ℤ) ∈ p₂.visitedByTapeHead j :=
     p₂.mem_visitedByTapeHead.mpr ⟨_, p₂.head_mem, by rw [hh₂]; rfl⟩
+  -- the tapes when `tm₁` has halted, and at the end
+  let D₁ : Tapes (k₁ + k₂) Symbol input := ⟨p₁.last.inputPos,
+    Fin.append p₁.last.workTapes fun _ _ => none, Fin.append p₁.last.workTapePos fun _ => 0,
+    p₁.last.output⟩
+  let D₂ : Tapes (k₁ + k₂) Symbol input := ⟨p₂.last.inputPos,
+    Fin.append p₁.last.workTapes p₂.last.workTapes,
+    Fin.append p₁.last.workTapePos p₂.last.workTapePos, p₁.last.output ++ p₂.last.output⟩
   -- run `tm₁` on the first tapes, rewind the input, run `tm₂` on the last tapes
-  have ha := runsWithin_extendTapes (Fin.castAddEmb k₂) p₁.runsWithin (fun _ _ => none)
-    (fun _ => 0) (T := Fin.append p₁.visitedByTapeHead p₂.visitedByTapeHead) (by simp)
-    fun l _ => by simpa using Fin.append_mem_append h0₁ h0₂ l
-  let c := embed (Fin.castAddEmb k₂) p₁.last (fun _ _ => none) fun _ => 0
-  have hr := runsWithin_rewindInput c ha.workTapePos_mem_right
-  have hj (j : Fin k₂) : Fin.natAddEmb k₁ j ∉ Set.range (Fin.castAddEmb k₂) := by
-    simp [Fin.castAdd_ne_natAdd]
-  have hb := runsWithin_extendTapes (Fin.natAddEmb k₁)
-    (p₂.runsWithin.map (tm₂.prependOutputHom p₁.last.output) fun _ hd => hd) c.workTapes
-    c.workTapePos (by simp) fun l _ => ha.workTapePos_mem_right l
-  rw [hh₂, MultiTapeNTM.prependOutputHom_apply, embed_eq_of_forall_embed _ _
-    (fun j => embed_workTapes_of_notMem_range _ _ _ _ (hj j))
-    fun j => embed_workTapePos_of_notMem_range _ _ _ _ (hj j)] at hb
-  simp only [Cfg.prependOutput, MultiTapeNTM.initCfg, Cfg.init, List.append_nil] at hb
-  obtain ⟨P, hPhead, hPlast, hPt, hPS⟩ := runsWithin_seq (runsWithin_seq ha halt₁ hr) rfl hb
+  have ha : (tm₁.extendTapes (Fin.castAddEmb k₂)).Transforms
+      (Fin.append p₁.visitedByTapeHead p₂.visitedByTapeHead) (.init _ input) D₁ p₁.length :=
+    .extendTapes _ (by
+        simpa [Tapes.restrict, Tapes.init, Cfg.tapes, D₁, hh₁] using
+          p₁.runsWithin.transforms (congrArg Cfg.state hh₁) halt₁)
+      (fun l hl => by cases l using Fin.addCases <;> simp_all [D₁, Tapes.init]) (by simp)
+      fun l _ => by simpa [Tapes.init] using Fin.append_mem_append h0₁ h0₂ l
+  have hb : (tm₂.extendTapes (Fin.natAddEmb k₁)).Transforms
+      (Fin.append p₁.visitedByTapeHead p₂.visitedByTapeHead)
+      ⟨1, D₁.workTapes, D₁.workTapePos, D₁.output⟩ D₂ p₂.length :=
+    .extendTapes _ (by
+        simpa [Tapes.restrict, Cfg.tapes, Cfg.prependOutput, D₁, D₂, hh₂] using (p₂.runsWithin.map
+          (tm₂.prependOutputHom p₁.last.output) fun _ hd => hd).transforms (by simp [hh₂]) halt₂)
+      (fun l hl => by cases l using Fin.addCases <;> simp_all [D₁, D₂]) (by simp)
+      fun l _ => ha.workTapePos_mem_right l
+  obtain ⟨P, hPhead, hPlast, hPt, hPS⟩ :=
+    (ha.seq (transforms_rewindInput D₁ ha.workTapePos_mem_right)).seq hb
   have hin : p₁.last.inputPos.val ≤ 1 + p₁.length := by
     simpa [hh₁, add_comm] using inputPos_last_runPath_le p₁
   rw [MultiTapeTM.concatenate, computesInTimeAndSpace_iff_exists_runPath]
-  refine ⟨P, hPhead.trans ?_, by simpa [hPlast, Cfg.Halted] using halt₂, by simp [hPlast, c],
-    hPt.trans ?_, (P.space_le_sum_card hPS).trans ?_⟩
-  · rw [hh₁, embed_eq_of_forall_embed _ _ (fun _ => rfl) fun _ => rfl]
-    rfl
-  · simp only [c, embed_inputPos]
+  refine ⟨P, hPhead, congrArg Cfg.state hPlast, by simp [hPlast, D₂], hPt.trans ?_,
+    (P.space_le_sum_card hPS).trans ?_⟩
+  · simp only [D₁]
     lia
   · simp only [Fin.sum_univ_add, Fin.append_left, Fin.append_right]
     change p₁.space + p₂.space ≤ _
