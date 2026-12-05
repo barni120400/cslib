@@ -87,13 +87,14 @@ theorem transformsWithin_walkOver (d : SignType) (marked : Bool) (n : ℕ) {S : 
   induction n generalizing x with
   | zero =>
     obtain rfl : x = y := by simpa using hy.symm
-    exact .single ⟨step_iff.mpr (step_stop hstop), by simpa using hS 0 le_rfl⟩
+    exact .single (step_iff.mpr (step_stop hstop)) (by simpa using hS 0 le_rfl)
+      (by simpa using hS 0 le_rfl)
   | succ n ih =>
     have hj (j : ℕ) : x + d * ((j + 1 : ℕ) : ℤ) = x + d + d * j := by
       push_cast
       grind
-    exact .head ⟨step_iff.mpr (step_move (by simpa using hwalk 0 (by lia))),
-        by simpa using hS 1 (by lia)⟩
+    exact .head (step_iff.mpr (step_move (by simpa using hwalk 0 (by lia))))
+        (by simpa using hS 0 (by lia))
       (ih (x := x + d) (by rw [hy, hj]) (fun j hj' => hj j ▸ hwalk (j + 1) (by lia))
         fun j hj' => hj j ▸ hS (j + 1) (by lia))
 
