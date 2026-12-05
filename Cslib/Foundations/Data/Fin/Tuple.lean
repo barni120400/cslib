@@ -32,26 +32,10 @@ theorem castAdd_ne_natAdd (i : Fin m) (j : Fin n) : castAdd n i ≠ natAdd m j :
 theorem append_addNat (a b : Fin n → α) (i : Fin n) : append a b (i.addNat n) = b i := by
   rw [← natAdd_eq_addNat, append_right]
 
-/-- The first of two appended entries. -/
-@[simp]
-theorem append_one_zero (a b : Fin 1 → α) : append a b 0 = a 0 :=
-  rfl
-
-/-- The second of two appended entries. -/
-@[simp]
-theorem append_one_one (a b : Fin 1 → α) : append a b 1 = b 0 :=
-  rfl
-
 /-- Appending two constant tuples with the same value gives a constant tuple. -/
 @[simp]
 theorem append_const (a : α) : append (fun _ : Fin m => a) (fun _ : Fin n => a) = fun _ => a :=
   append_castAdd_natAdd (f := fun _ => a)
-
-/-- Entrywise membership is preserved by `Fin.append`. -/
-theorem append_mem_append {α γ : Type*} [Membership α γ] {a : Fin m → α} {b : Fin n → α}
-    {S : Fin m → γ} {T : Fin n → γ} (ha : ∀ i, a i ∈ S i) (hb : ∀ i, b i ∈ T i) (j : Fin (m + n)) :
-    append a b j ∈ append S T j := by
-  cases j using addCases <;> simp [ha, hb]
 
 /-- Post-composition commutes with `Fin.append`. -/
 theorem comp_append (f : α → β) (a : Fin m → α) (b : Fin n → α) :
