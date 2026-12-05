@@ -29,7 +29,9 @@ the head positions of the original path.
 The input tape is read-only with bounded head movement, and the output tape is write-only, so we
 ignore both for space usage. A work-tape cell is visited when its head occupies that position in any
 configuration of the path, including the initial and final configurations. Each cell counts once,
-regardless of repeated visits.
+regardless of repeated visits. A head moves by at most one cell per step, so the cells it visits
+form an interval: `visitedByTapeHead` is the hull of its positions, a `NonemptyInterval ℤ`, and
+`RunPath.mem_visitedByTapeHead` shows that it holds exactly the cells the head is on.
 
 Instead of considering the cells _visited_ by the work tape heads, some textbooks
 (including [AroraBarak09]) only consider the number of cells that contain
