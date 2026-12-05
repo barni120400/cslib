@@ -60,12 +60,9 @@ transforms `d'` into `d''`, then `seq` transforms `d` into `d''`: it takes the r
 `tm₀`, then the steps of `tm₁`. The times add. -/
 theorem MultiTapeNTM.TransformsWithin.seq {d d' d'' : Tapes k Symbol input} {t₀ t₁ : ℕ}
     {S : Fin k → Finset ℤ} (h₀ : tm₀.TransformsWithin d d' t₀ S)
-    (h₁ : tm₁.TransformsWithin d' d'' t₁ S) : (tm₀.seq tm₁).TransformsWithin d d'' (t₀ + t₁) S := by
-  let f : (tm₀.runningStepRel input).Hom ((tm₀.seq tm₁).stepRel input) :=
-    combineLeftHom (handOver_some _)
-  let g : (tm₁.stepRel input).Hom ((tm₀.seq tm₁).stepRel input) := combineRightHom
-  exact (h₀.running.map f fun _ _ h => ⟨f.map_rel h.1, h.2⟩).trans
-    (h₁.map g fun _ _ h => ⟨g.map_rel h.1, h.2⟩)
+    (h₁ : tm₁.TransformsWithin d' d'' t₁ S) : (tm₀.seq tm₁).TransformsWithin d d'' (t₀ + t₁) S :=
+  (h₀.mapRunning (combineLeftHom (handOver_some _)) rfl fun _ h => h).trans
+    (h₁.map combineRightHom fun _ h => h)
 
 namespace MultiTapeTM
 
@@ -132,7 +129,7 @@ theorem transformsWithin_seqAll_extendTapes {n j : ℕ} {tm : MultiTapeTM j Symb
   | zero =>
     obtain rfl : D' = D :=
       Tapes.ext hin (funext fun l => (hD l nofun).1) (funext fun l => (hD l nofun).2) hout
-    refine MultiTapeNTM.TransformsWithin.mono (.single ⟨?_, hT⟩) (by lia) fun _ => subset_rfl
+    refine MultiTapeNTM.TransformsWithin.mono (.single ?_ hT hT) (by lia) fun _ => subset_rfl
     simp only [MultiTapeNTM.Step, seqAll, ofTr, Tapes.cfg_state, exists_eq_left']
     refine Cfg.ext ?_ ?_ ?_ ?_ ?_ <;> simp [Action.apply]
   | succ n ih =>
@@ -160,7 +157,7 @@ theorem transformsWithin_seqAll_extendTapes {n j : ℕ} {tm : MultiTapeTM j Symb
           (funext fun a => ite_eq_left ⟨a, rfl⟩) (funext fun a => ite_eq_left ⟨a, rfl⟩) rfl]
         exact h (Fin.last n))
       (fun l hl => ⟨(ite_eq_right hl).symm, (ite_eq_right hl).symm⟩)
-      fun l _ => h₀.workTapePos_mem l
+      fun l _ => h₀.last_mem l
     exact (h₀.seq h₁).mono (by rw [Fin.sum_univ_castSucc]; lia) fun _ => subset_rfl
 
 end SeqAll
