@@ -6,19 +6,21 @@ Authors: Aviv Bar Natan
 
 module
 
-public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.PairEmb
+public import Mathlib.Logic.Equiv.Fin.Basic
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.CleanPair
 
 /-!
 # Cleaning all work tapes with the help of their helper tapes
 
 `cleanAll k mark` runs `Turing.MultiTapeTM.cleanPair` on each work tape with its helper tape, one
-pair after the other.
+pair after the other: on pair `i` it is `(cleanPair mark).extendTapes (pairEmb i)`, which leaves the
+other tapes as they are.
 
 ## Main results
 
+* `Turing.MultiTapeTM.pairEmb`: the embedding of a work tape and its helper tape as pair `i`.
 * `Turing.MultiTapeTM.cleanAll`: the machine.
-* `Turing.MultiTapeTM.runsWithin_cleanAll`: its run from marked intervals to blank tapes.
+* `Turing.MultiTapeTM.transformsWithin_cleanAll`: its run from marked intervals to blank tapes.
 -/
 
 @[expose] public section
@@ -26,6 +28,36 @@ pair after the other.
 namespace Turing.MultiTapeTM
 
 variable {k : ℕ} {Symbol State : Type*} {input : List Symbol} {mark origin : Symbol}
+
+/-- The embedding that places a work tape and its helper tape on work tape `i` and helper tape `i`
+of `k` work tapes with helper tapes. -/
+def pairEmb (i : Fin k) : Fin (1 + 1) ↪ Fin (k + k) :=
+  (finSumFinEquiv.symm.toEmbedding.trans ((tapeEmb i).sumMap (tapeEmb i))).trans
+    finSumFinEquiv.toEmbedding
+
+lemma pairEmb_zero (i : Fin k) : pairEmb i 0 = Fin.castAdd k i :=
+  rfl
+
+lemma pairEmb_one (i : Fin k) : pairEmb i 1 = Fin.natAdd k i :=
+  rfl
+
+/-- Different pairs share no tape. -/
+lemma pairEmb_injective : ∀ (i i' : Fin k) (a b : Fin (1 + 1)),
+    pairEmb i a = pairEmb i' b → i = i' := by
+  simp [Fin.forall_fin_two, pairEmb_zero, pairEmb_one, Fin.castAdd_ne_natAdd,
+    (Fin.castAdd_ne_natAdd _ _).symm, -Fin.natAdd_eq_addNat]
+
+/-- Every tape is in a pair. -/
+lemma exists_mem_range_pairEmb (l : Fin (k + k)) : ∃ i, l ∈ Set.range (pairEmb i) := by
+  cases l using Fin.addCases with
+  | left i => exact ⟨i, 0, rfl⟩
+  | right i => exact ⟨i, 1, rfl⟩
+
+/-- The entries of pair `i` in a tuple of work tapes with helper tapes. -/
+@[simp]
+lemma append_pairEmb {α : Type*} (f g : Fin k → α) (i : Fin k) : ∀ a : Fin (1 + 1),
+    Fin.append f g (pairEmb i a) = Fin.append (fun _ => f i) (fun _ => g i) a := by
+  simp [Fin.forall_fin_two, pairEmb_zero, pairEmb_one, -Fin.natAdd_eq_addNat]
 
 /-- The machine that cleans every work tape and its helper tape, one pair after the other. -/
 noncomputable def cleanAll (k : ℕ) (mark : Symbol) :
@@ -36,25 +68,29 @@ noncomputable def cleanAll (k : ℕ) (mark : Symbol) :
 helper tape `i` marking the cells `l i, …, r i` that the head of work tape `i` visits, the machine
 halts with all tapes blank and all heads on cell `0`. It takes three steps per visited cell and
 `6 * k + 1` more, and its heads stay within `l i - 1, …, r i + 1`. -/
-theorem runsWithin_cleanAll (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State}
+theorem transformsWithin_cleanAll (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State}
     {p : tm.RunPath input} (hhead : p.head = tm.initCfg input) (l r : Fin k → ℤ)
     (hV : ∀ i, p.visitedByTapeHead i = Finset.Icc (l i) (r i)) :
-    (cleanAll k mark).RunsWithin
-      (Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1)) fun i => Finset.Icc (l i - 1) (r i + 1))
-      ((p.last.withHelpers fun i => markedTape mark origin (p.visitedByTapeHead i)).withState
-        (some (cleanAll k mark).q₀))
-      (Cfg.withHelpers ⟨none, p.last.inputPos, fun _ _ => none, fun _ => 0, p.last.output⟩
-        fun _ _ => none)
-      (3 * p.space + 6 * k + 1) := by
-  refine (runsWithin_seqAll_pairEmb p.last _ _ _ _ (fun i => 3 * (p.visitedByTapeHead i).card + 6)
-    fun i => ?_).mono (fun _ => subset_rfl) (by
-      simp [MultiTapeNTM.RunPath.space, MultiTapeNTM.RunPath.spaceUsedByTape,
-        Finset.sum_add_distrib, ← Finset.mul_sum, mul_comm])
-  have h0 := p.runsWithin.workTapePos_mem_left i
-  have hx := p.runsWithin.workTapePos_mem_right i
-  have htape (z : ℤ) (hz : p.last.workTapes i z ≠ none) : z ∈ p.visitedByTapeHead i :=
-    p.mem_visitedByTapeHead_of_workTapes_ne (by rw [hhead]; exact hz)
-  rw [hV i] at h0 hx htape ⊢
-  exact runsWithin_cleanPair hmo (by simpa [hhead] using h0) hx htape
+    (cleanAll k mark).TransformsWithin
+      (p.last.withHelpers fun i => markedTape mark origin (p.visitedByTapeHead i)).tapes
+      ⟨p.last.inputPos, fun _ _ => none, fun _ => 0, p.last.output⟩ (3 * p.space + 6 * k + 1)
+      (Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1))
+        fun i => Finset.Icc (l i - 1) (r i + 1)) := by
+  have hx (i : Fin k) : p.last.workTapePos i ∈ Finset.Icc (l i) (r i) :=
+    hV i ▸ p.mem_visitedByTapeHead.mpr ⟨_, p.last_mem, rfl⟩
+  refine (transformsWithin_seqAll_extendTapes pairEmb pairEmb_injective
+    (fun i => 3 * (p.visitedByTapeHead i).card + 6) (fun i => ?_) (by rfl) (by rfl)
+    (fun j hj => ((exists_mem_range_pairEmb j).elim hj).elim) ?_).mono ?_ fun _ => subset_rfl
+  · have h0 : 0 ∈ p.visitedByTapeHead i :=
+      p.mem_visitedByTapeHead.mpr ⟨_, p.head_mem, by rw [hhead]; rfl⟩
+    have htape (z : ℤ) (hz : p.last.workTapes i z ≠ none) : z ∈ p.visitedByTapeHead i :=
+      p.mem_visitedByTapeHead_of_workTapes_ne (by rw [hhead]; exact hz)
+    rw [hV i] at h0 htape
+    simpa [hV i, Tapes.restrict, Tapes.pair, Cfg.tapes] using
+      transformsWithin_cleanPair hmo h0 (hx i) htape
+  · exact Fin.append_mem_append (fun i => Finset.Icc_subset_Icc (by lia) (by lia) (hx i))
+      fun i => Finset.Icc_subset_Icc (by lia) (by lia) (hx i)
+  · simp [MultiTapeNTM.RunPath.space, MultiTapeNTM.RunPath.spaceUsedByTape,
+      Finset.sum_add_distrib, ← Finset.mul_sum, mul_comm]
 
 end Turing.MultiTapeTM
