@@ -173,7 +173,9 @@ halts. Its work heads are those of `c` or of the successor of `c`. -/
 lemma exists_runPath_step {m l : ℕ} (hemit : ∀ q b, (tr.emit q b).length ≤ m)
     (hfinal : ∀ q, (tr.finalOut q).length ≤ l) {c : Cfg k Symbol State input} (hc : ¬c.Halted) :
     ∃ p : (tm.transduceOutput tr (m + l)).RunPath input, p.head = cfg tr c ∧
-      p.last = cfg tr (tm.step c) ∧ p.length ≤ max 1 m + (if (tm.step c).Halted then l else 0) ∧
+      p.last = cfg tr (tm.step c) ∧
+      p.length + (transduced tr c.state.isNone tr.start c.output).length ≤
+        1 + (transduced tr (tm.step c).state.isNone tr.start (tm.step c).output).length ∧
       ∀ e ∈ p, e.workTapePos = c.workTapePos ∨ e.workTapePos = (tm.step c).workTapePos := by
   obtain ⟨_ | q, pos, tapes, heads, out⟩ := c
   · exact absurd rfl hc
@@ -192,8 +194,9 @@ lemma exists_runPath_step {m l : ℕ} (hemit : ∀ q b, (tr.emit q b).length ≤
     simp only [List.drop_length, List.take_length]
     ext <;> simp [cfg, nextState, Action.apply, transduced_append, ← List.take_one,
       ← List.drop_one, w, c]
-  · change _ + 1 ≤ _
-    simp only [List.length_tail, Cfg.Halted, Action.apply_state, ← Option.isNone_iff_eq_none]
+  · change _ + 1 + _ ≤ _
+    simp only [List.length_tail]
+    simp [Action.apply, transduced_append, c, w]
     lia
   · rintro _ ⟨⟨_ | i, hi⟩, rfl⟩
     · exact .inl rfl
@@ -209,20 +212,23 @@ lemma exists_runPath {m l : ℕ} (hemit : ∀ q b, (tr.emit q b).length ≤ m)
     (hfinal : ∀ q, (tr.finalOut q).length ≤ l) (c : Cfg k Symbol State input) (t : ℕ) :
     ∃ p : (tm.transduceOutput tr (m + l)).RunPath input, p.head = cfg tr c ∧
       p.last = cfg tr (tm.runFrom c t) ∧
-      p.length ≤ max 1 m * t + (if (tm.runFrom c t).Halted then l else 0) ∧
+      p.length + (transduced tr c.state.isNone tr.start c.output).length ≤
+        t + (transduced tr (tm.runFrom c t).state.isNone tr.start
+          (tm.runFrom c t).output).length ∧
       ∀ e ∈ p, ∃ i ≤ t, e.workTapePos = (tm.runFrom c i).workTapePos := by
   induction t with
-  | zero => exact ⟨.singleton _ (cfg tr c), rfl, rfl, by simp, fun _ ⟨_, h⟩ => ⟨0, le_rfl, h ▸ rfl⟩⟩
+  | zero =>
+    exact ⟨.singleton _ (cfg tr c), rfl, rfl, by simp [runFrom],
+      fun _ ⟨_, h⟩ => ⟨0, le_rfl, h ▸ rfl⟩⟩
   | succ t ih =>
     obtain ⟨p, hh, hl, hlen, hmem⟩ := ih
     have hsucc : tm.runFrom c (t + 1) = tm.step (tm.runFrom c t) := by
       rw [runFrom, Function.iterate_succ_apply', ← runFrom]
-    rw [hsucc, Nat.mul_succ]
+    rw [hsucc]
     by_cases hc : (tm.runFrom c t).Halted
     · rw [step_of_halt hc]
       exact ⟨p, hh, hl, by lia, fun e he => (hmem e he).imp fun _ ⟨hi, h⟩ => ⟨by lia, h⟩⟩
     · obtain ⟨p', hh', hl', hlen', hmem'⟩ := exists_runPath_step tr hemit hfinal hc
-      simp only [hc, ↓reduceIte] at hlen
       refine ⟨p.smash p' (hl.trans hh'.symm), by simp [hh], by simp [hl'], by simp; omega,
         fun e he => ?_⟩
       rcases RelSeries.mem_or_mem_of_mem_smash he with he | he
@@ -240,14 +246,15 @@ theorem ComputesInTimeAndSpace.transduceOutput {tm : MultiTapeTM k Symbol State}
     (hemit : ∀ q b, (tr.emit q b).length ≤ m) (hfinal : ∀ q, (tr.finalOut q).length ≤ l)
     {out : List Symbol} {t s : ℕ} (h : tm.ComputesInTimeAndSpace input out t s) :
     (tm.transduceOutput tr (m + l)).ComputesInTimeAndSpace input (tr.eval out)
-      (max 1 m * t + l) s := by
+      (t + (tr.eval out).length) s := by
   obtain ⟨p, hh, halt, rfl, ht, hs⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h
   obtain ⟨q, hqh, hql, hlen, hmem⟩ := exists_runPath tr hemit hfinal p.head p.length
   rw [← runPath_last_eq_runFrom] at hql hlen
-  simp only [eq_true halt, ↓reduceIte] at hlen
+  simp only [hh, show p.last.state.isNone from Option.isNone_iff_eq_none.mpr halt] at hlen
+  simp [MultiTapeNTM.initCfg, Cfg.init] at hlen
   refine computesInTimeAndSpace_iff_exists_runPath.mpr ⟨q, by rw [hqh, hh]; rfl,
     by rw [hql]; simp [cfg, nextState, halt], by rw [hql]; simp [cfg, halt],
-    hlen.trans (by grw [ht]), ?_⟩
+    by lia, ?_⟩
   refine (MultiTapeNTM.RunPath.space_le_sum_card _ (S := p.visitedByTapeHead)
     fun e he l => ?_).trans hs
   obtain ⟨i, hi, h⟩ := hmem e he
@@ -260,13 +267,15 @@ computable in time `max 1 m * t + l` and space `s` with output encoding `encOut'
 `l` bound the lengths of the words emitted by `tr` on its transitions and at the end. -/
 theorem ComputableInTimeAndSpace.transduceOutput {α β γ : Type*} {f : α → β} {g : β → γ}
     {encIn : α ↪ List Bool} {encOut : β ↪ List Bool} {encOut' : γ ↪ List Bool} {t s : α → ℕ}
-    {StateT : Type} [Finite StateT] (tr : SubsequentialTransducer StateT Bool Bool) {m l : ℕ}
-    (hemit : ∀ q b, (tr.emit q b).length ≤ m) (hfinal : ∀ q, (tr.finalOut q).length ≤ l)
+    {StateT : Type} [Finite StateT] (tr : SubsequentialTransducer StateT Bool Bool)
     (hg : ∀ b, tr.eval (encOut b) = encOut' (g b))
     (h : ComputableInTimeAndSpace f encIn encOut t s) :
-    ComputableInTimeAndSpace (g ∘ f) encIn encOut' (fun a => max 1 m * t a + l) s := by
+    ComputableInTimeAndSpace (g ∘ f) encIn encOut' (fun a => t a + (encOut' (g (f a))).length)
+      s := by
+  obtain ⟨m, hm⟩ := tr.exists_outputBoundedBy_of_finite
   obtain ⟨k, State, _, tm, htm⟩ := h
-  exact ⟨k, _, inferInstance, tm.transduceOutput tr (m + l),
-    fun a => hg (f a) ▸ (htm a).transduceOutput tr hemit hfinal⟩
+  exact ⟨k, _, inferInstance, tm.transduceOutput tr (m + m),
+    fun a => by
+      simpa [hg] using (htm a).transduceOutput tr (fun q b => hm q (some b)) fun q => hm q none⟩
 
 end Turing.MultiTapeTM

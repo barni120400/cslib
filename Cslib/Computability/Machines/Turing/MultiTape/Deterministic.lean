@@ -428,6 +428,14 @@ theorem computesInTimeAndSpace_iff_exists_runPath {output : List Symbol} {t s : 
     · rw [runFrom_eq_of_halt tm _ h.le hh, hr]
       exact p.last_mem
 
+/-- A machine writes at most one output symbol per step. -/
+lemma ComputesInTimeAndSpace.length_le {output : List Symbol} {t s : ℕ}
+    (h : tm.ComputesInTimeAndSpace input output t s) : output.length ≤ t := by
+  obtain ⟨p, hh, -, rfl, ht, -⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h
+  have := p.length_output_last_le
+  simp [hh, MultiTapeNTM.initCfg, Cfg.init] at this
+  lia
+
 /-- The machine computes `f` relative to given encodings within the given time and space bounds. -/
 def ComputesFunInTimeAndSpace {α β : Type*} (tm : MultiTapeTM k Symbol State)
     (encIn : α ↪ List Symbol) (encOut : β ↪ List Symbol) (f : α → β) (t s : α → ℕ) : Prop :=
@@ -466,6 +474,13 @@ theorem ComputableInTimeAndSpace.mono {α β : Type*}
     ComputableInTimeAndSpace f encIn encOut t' s' := by
   obtain ⟨k, State, hfinite, tm, htm⟩ := h
   exact ⟨k, State, hfinite, tm, htm.mono ht hs⟩
+
+/-- A computable function's code words are no longer than its time bound. -/
+lemma ComputableInTimeAndSpace.length_le {α β : Type*} {f : α → β} {encIn : α ↪ List Bool}
+    {encOut : β ↪ List Bool} {t s : α → ℕ} (h : ComputableInTimeAndSpace f encIn encOut t s)
+    (a : α) : (encOut (f a)).length ≤ t a :=
+  let ⟨_, _, _, _, htm⟩ := h
+  (htm a).length_le
 
 open scoped Classical in
 /-- The Boolean indicator function of a set. -/

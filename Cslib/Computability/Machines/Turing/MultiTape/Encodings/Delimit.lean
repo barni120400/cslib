@@ -32,7 +32,7 @@ and `undelimitAll`.
   decoding the suffix.
 * `Turing.MultiTapeTM.computableInTimeAndSpace_delimit` bounds the cost of writing a codeword.
 * `Turing.MultiTapeTM.ComputableInTimeAndSpace.delimit`: a computable function is computable with
-  the delimited output encoding `Cslib.Encoding.encDelimited`, in time `2 * t + 1`.
+  the delimited output encoding `Cslib.Encoding.encDelimited`, in time `3 * t + 1`.
 * `Turing.MultiTapeTM.computableInTimeAndSpace_undelimit` and
   `Turing.MultiTapeTM.computableInTimeAndSpace_undelimitOr` bound the cost of decoding the first
   word, with a configurable default on empty input for `undelimitOr`.
@@ -110,12 +110,12 @@ theorem computableInTimeAndSpace_delimit :
     (fun _ => by lia [length_delimit]) fun _ => le_rfl
 
 /-- A function computable with some output encoding is computable with the delimited output
-encoding, in at most twice the time plus one step, and in the same space. -/
+encoding, in at most three times the time plus one step, and in the same space. -/
 theorem ComputableInTimeAndSpace.delimit {α β : Type*} {f : α → β} {encIn : α ↪ List Bool}
     {encOut : β ↪ List Bool} {t s : α → ℕ} (h : ComputableInTimeAndSpace f encIn encOut t s) :
-    ComputableInTimeAndSpace f encIn (encDelimited encOut) (fun a => 2 * t a + 1) s :=
-  h.transduceOutput (g := id) delimitTransducer (m := 2) (l := 1) (by simp [delimitTransducer])
-    (by simp [delimitTransducer]) fun b => evalFrom_delimit _
+    ComputableInTimeAndSpace f encIn (encDelimited encOut) (fun a => 3 * t a + 1) s :=
+  (h.transduceOutput (g := id) delimitTransducer fun b => evalFrom_delimit _).mono
+    (fun a => by have := h.length_le a; simp; lia) fun _ => le_rfl
 
 /-! ### The word whose delimited code starts the input -/
 

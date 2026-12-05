@@ -7,6 +7,7 @@ Authors: Christian Reitwiessner
 module
 
 public import Cslib.Computability.Machines.Turing.MultiTape.Combinators.Concatenate
+public import Cslib.Computability.Machines.Turing.MultiTape.Combinators.AlmostConstant
 public import Cslib.Computability.Machines.Turing.MultiTape.Encodings.Basic
 public import Cslib.Computability.Machines.Turing.MultiTape.Encodings.Delimit
 
@@ -39,14 +40,14 @@ variable {α γ : Type*} {enc : α ↪ List Bool} {encIn : γ ↪ List Bool}
 
 /-! ### Constructors -/
 
-/-- Prepending a computable element to a computable list is computable in time `4 * t₁ + t₂ + 4`
+/-- Prepending a computable element to a computable list is computable in time `6 * t₁ + t₂ + 4`
 and space `3 * (s₁ + s₂)`: the machine for the element runs with its output delimited, the input
 is rewound, and the machine for the list appends its output. -/
 theorem ComputableInTimeAndSpace.list_cons {f₁ : γ → α} {f₂ : γ → List α} {t₁ t₂ s₁ s₂ : γ → ℕ}
     (h₁ : ComputableInTimeAndSpace f₁ encIn enc t₁ s₁)
     (h₂ : ComputableInTimeAndSpace f₂ encIn (encList enc) t₂ s₂) :
     ComputableInTimeAndSpace (fun x => f₁ x :: f₂ x) encIn (encList enc)
-      (fun x => 4 * t₁ x + t₂ x + 4) (fun x => 3 * (s₁ x + s₂ x)) :=
+      (fun x => 6 * t₁ x + t₂ x + 4) (fun x => 3 * (s₁ x + s₂ x)) :=
   (h₁.delimit.concatenate h₂ fun _ => rfl).mono (fun _ => by lia) fun _ => le_rfl
 
 /-- Concatenating two computable lists is computable in time `2 * t₁ + t₂ + 2` and space
@@ -58,11 +59,11 @@ theorem ComputableInTimeAndSpace.list_append {f₁ f₂ : γ → List α} {t₁ 
       (fun x => 2 * t₁ x + t₂ x + 2) (fun x => 3 * (s₁ x + s₂ x)) :=
   h₁.concatenate h₂ fun _ => encList_append ..
 
-/-- The list with one computable element is computable in time `2 * t + 1` and space `s`: its
+/-- The list with one computable element is computable in time `3 * t + 1` and space `s`: its
 code is the delimited code of the element. -/
 theorem ComputableInTimeAndSpace.list_singleton {f : γ → α} {t s : γ → ℕ}
     (h : ComputableInTimeAndSpace f encIn enc t s) :
-    ComputableInTimeAndSpace (fun x => [f x]) encIn (encList enc) (fun x => 2 * t x + 1) s :=
+    ComputableInTimeAndSpace (fun x => [f x]) encIn (encList enc) (fun x => 3 * t x + 1) s :=
   h.delimit.congr_out fun x => encList_singleton enc (f x)
 
 /-! ### Accessors -/
