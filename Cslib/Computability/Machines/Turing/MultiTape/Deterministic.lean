@@ -215,22 +215,6 @@ lemma step_of_state {cfg : Cfg k Symbol State input} {q : State} (h : cfg.state 
   apply step_iff.mp
   simp [MultiTapeNTM.Step, h]
 
-/-- A running configuration of `tm.adapt adapter` takes the adaptation of the action that `tm`
-selects on what `adapter` reads. -/
-lemma step_adapt {k' : ℕ} {adapter : MultiTapeNTM.Adapter k k' Symbol State State}
-    {cfg : Cfg k' Symbol State input} {q : State} (h : cfg.state = some q) :
-    (tm.adapt adapter).step cfg =
-      (adapter.action cfg.headSymbols (tm.tr q (adapter.read cfg.headSymbols).inputSymbol
-        (adapter.read cfg.headSymbols).workTapeSymbols)).apply cfg :=
-  (step_of_state h).trans (by rw [adapt, tr_ofTr]; rfl)
-
-/-- The input head after a live step. -/
-public lemma step_inputPos_of_state {cfg : Cfg k Symbol State input} {q : State}
-    (h : cfg.state = some q) :
-    (tm.step cfg).inputPos =
-      moveInputPos cfg.inputPos (tm.tr q cfg.inputSymbol cfg.workTapeSymbols).inputTape := by
-  rw [step_of_state h, Action.apply_inputPos]
-
 /-- A work tape after a live step. -/
 public lemma step_workTapes_of_state {cfg : Cfg k Symbol State input} {q : State}
     (h : cfg.state = some q) (i : Fin k) :
@@ -314,14 +298,6 @@ lemma ComputationPath.spaceUsedByTape_le_of_space_le (p : tm.ComputationPath inp
   exact fun i => ((Finset.sum_eq_sum_iff_of_le fun j _ => hmono hqp j).mp
     (le_antisymm (Finset.sum_le_sum fun j _ => hmono hqp j) h) i (Finset.mem_univ i)).ge
 
-/-- A step-preserving map sends the path of `t` steps from `cfg` to the path of `t` steps from the
-image of `cfg`. -/
-lemma RunPath.map_ofDeterministic {k' : ℕ} {State' : Type*} {input' : List Symbol}
-    {tm' : MultiTapeTM k' Symbol State'} (f : (tm.stepRel input).Hom (tm'.stepRel input'))
-    (cfg : Cfg k Symbol State input) (t : ℕ) :
-    (RunPath.ofDeterministic tm cfg t).map f = .ofDeterministic tm' (f cfg) t :=
-  ((RunPath.ofDeterministic tm cfg t).map f).eq_ofDeterministic
-
 end MultiTapeNTM
 
 namespace MultiTapeTM
@@ -350,14 +326,6 @@ lemma computationPath_last_eq_runFrom (p : tm.ComputationPath input) :
   rw [p.eq_ofDeterministic]
   rfl
 
-/-- Running from the image of a configuration under a step-preserving map reaches the image of the
-original run. -/
-lemma runFrom_map {k' : ℕ} {State' : Type*} {input' : List Symbol}
-    {tm' : MultiTapeTM k' Symbol State'} (f : (tm.stepRel input).Hom (tm'.stepRel input'))
-    (cfg : Cfg k Symbol State input) (t : ℕ) :
-    tm'.runFrom (f cfg) t = f (tm.runFrom cfg t) :=
-  congrArg RelSeries.last (MultiTapeNTM.RunPath.map_ofDeterministic f cfg t).symm
-
 /-- Nothing changes after the machine has halted. -/
 lemma runFrom_eq_of_halt
     (tm : MultiTapeTM k Symbol State)
@@ -373,30 +341,6 @@ lemma runsInTime_of_halted {input : List Symbol} {t : ℕ}
   intro p hp
   rw [computationPath_last_eq_runFrom p, runFrom_eq_of_halt _ _ hp h]
   exact h
-
-/-- In `t` steps the input head moves at most `t` positions to the right. -/
-lemma inputPos_runFrom_le (tm : MultiTapeTM k Symbol State)
-    (cfg : Cfg k Symbol State input) (t : ℕ) :
-    ((tm.runFrom cfg t).inputPos : ℕ) ≤ (cfg.inputPos : ℕ) + t := by
-  induction t with
-  | zero => simp [runFrom]
-  | succ t ih =>
-    rw [runFrom, Function.iterate_succ_apply', ← runFrom]
-    by_cases hq : (tm.runFrom cfg t).state = none
-    · rw [step_of_halt hq]
-      omega
-    · obtain ⟨q, hq⟩ := Option.ne_none_iff_exists'.mp hq
-      have h : ((tm.step (tm.runFrom cfg t)).inputPos : ℕ) ≤
-          ((tm.runFrom cfg t).inputPos : ℕ) + 1 := by
-        rw [step_inputPos_of_state hq]
-        exact val_moveInputPos_le _ _
-      omega
-
-/-- Along a run path the input head moves at most one position to the right per step. -/
-lemma inputPos_last_runPath_le (p : tm.RunPath input) :
-    (p.last.inputPos : ℕ) ≤ (p.head.inputPos : ℕ) + p.length := by
-  rw [runPath_last_eq_runFrom]
-  exact inputPos_runFrom_le ..
 
 /-- The machine eventually halts on `input` with the given `output`. -/
 def Computes (tm : MultiTapeTM k Symbol State) (input output : List Symbol) : Prop :=
@@ -436,6 +380,24 @@ theorem computesInTimeAndSpace_iff_exists_runPath {output : List Symbol} {t s : 
     · exact ⟨⟨n, Nat.lt_succ_of_le h⟩, by rw [runPath_apply_eq_runFrom, hhead]⟩
     · rw [runFrom_eq_of_halt tm _ h.le hh, hr]
       exact p.last_mem
+
+/-- A machine computes `output` from `input` in time `t` and space `s` exactly when it transforms
+its initial tapes into tapes with that output in at most `t` steps, within cells that contain the
+starting cells and are at most `s` in total. -/
+theorem computesInTimeAndSpace_iff_transformsWithin {output : List Symbol} {t s : ℕ} :
+    tm.ComputesInTimeAndSpace input output t s ↔
+      ∃ d' S, tm.TransformsWithin (.init k input) d' t S ∧ d'.output = output ∧
+        (∀ i, 0 ∈ S i) ∧ ∑ i, (S i).card ≤ s := by
+  rw [computesInTimeAndSpace_iff_exists_runPath]
+  constructor
+  · rintro ⟨p, hh, hl, rfl, ht, hs⟩
+    have h := p.runsWithin fun c hc i => p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩
+    rw [hh, show p.last = p.last.tapes.cfg none from Cfg.ext hl rfl rfl rfl rfl] at h
+    exact ⟨_, _, Relation.RelatesWithinSteps.mono ht h, rfl,
+      fun i => p.mem_visitedByTapeHead.mpr ⟨_, p.head_mem, by rw [hh]; rfl⟩, hs⟩
+  · rintro ⟨d', S, h, rfl, h0, hs⟩
+    obtain ⟨p, hh, hl, ht, hS⟩ := h.exists_runPath h0
+    exact ⟨p, hh, by rw [hl]; rfl, by rw [hl]; rfl, ht, (p.space_le_sum_card hS).trans hs⟩
 
 /-- The machine computes `f` relative to given encodings within the given time and space bounds. -/
 def ComputesFunInTimeAndSpace {α β : Type*} (tm : MultiTapeTM k Symbol State)

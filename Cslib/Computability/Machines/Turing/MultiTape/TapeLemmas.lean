@@ -52,7 +52,8 @@ since the head moves by at most one cell per step. -/
 lemma uIcc_workTapePos_subset_visitedByTapeHead (p : ntm.RunPath input) (i : Fin k) :
     Finset.uIcc (p.head.workTapePos i) (p.last.workTapePos i) ⊆ p.visitedByTapeHead i := by
   induction p using RelSeries.inductionOn' with
-  | singleton c => simp
+  | singleton c =>
+    simp +instances [visitedByTapeHead, RelSeries.singleton, RelSeries.head, RelSeries.last]
   | snoc p c h ih =>
     have hm := abs_le.mp (Step.workTapePos_le h i)
     rw [RelSeries.head_snoc, RelSeries.last_snoc, visitedByTapeHead_snoc]
@@ -60,23 +61,6 @@ lemma uIcc_workTapePos_subset_visitedByTapeHead (p : ntm.RunPath input) (i : Fin
     by_cases he : z = c.workTapePos i
     · exact he ▸ Finset.mem_insert_self _ _
     · exact Finset.mem_insert_of_mem (ih (by rw [Finset.mem_uIcc] at hz ⊢; omega))
-
-/-- The cells that a head visits along a path form an interval, since the head moves by at most
-one cell per step. -/
-lemma exists_visitedByTapeHead_eq_Icc (p : ntm.RunPath input) (i : Fin k) :
-    ∃ l r : ℤ, p.visitedByTapeHead i = Finset.Icc l r := by
-  induction p using RelSeries.inductionOn' with
-  | singleton c => exact ⟨c.workTapePos i, c.workTapePos i, by simp⟩
-  | snoc p c h ih =>
-    obtain ⟨l, r, hlr⟩ := ih
-    have hm := abs_le.mp (Step.workTapePos_le h i)
-    have hlast : p.last.workTapePos i ∈ Finset.Icc l r :=
-      hlr ▸ ((mem_visitedByTapeHead p).mpr ⟨_, p.last_mem, rfl⟩)
-    rw [Finset.mem_Icc] at hlast
-    refine ⟨min l (c.workTapePos i), max r (c.workTapePos i), ?_⟩
-    ext z
-    simp only [visitedByTapeHead_snoc, hlr, Finset.mem_insert, Finset.mem_Icc]
-    omega
 
 /-- A work-tape cell that differs between the first and the last configuration of a path was
 visited by its head. -/
@@ -104,16 +88,6 @@ lemma natAbs_le_spaceUsedByTape_of_mem_visited (p : ntm.RunPath input) {i : Fin 
   rw [RelSeries.head_take, RelSeries.last_take, Int.card_uIcc] at h
   change _ ≤ (p.visitedByTapeHead i).card
   omega
-
-/-- A path that starts with every head at cell `0` and visits at most `s` cells keeps its heads
-within `[-s, s]`. -/
-lemma inWindow_of_space_le {p : ntm.RunPath input} {s : ℕ} (h0 : ∀ i, p.head.workTapePos i = 0)
-    (hs : p.space ≤ s) : p.InWindow s := fun c hc i => by
-  have hz := p.natAbs_le_spaceUsedByTape_of_mem_visited
-    ((p.mem_visitedByTapeHead (i := i)).mpr ⟨c, hc, rfl⟩)
-  rw [h0, sub_zero] at hz
-  exact mem_window.mpr <| hz.trans <|
-    (Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)).trans hs
 
 end RunPath
 
