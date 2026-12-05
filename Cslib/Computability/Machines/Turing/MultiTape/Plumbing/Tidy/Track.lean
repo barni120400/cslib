@@ -110,7 +110,9 @@ private theorem runsWithin_withHelpers (p : tm.RunPath input) {S : Fin k → Fin
       ∀ i, markCell (some mark) (helpers i) (p.last.workTapePos i) =
         markedTape mark origin (p.visitedByTapeHead i) := by
   induction p using RelSeries.inductionOn' with
-  | singleton c => exact ⟨_, .refl _, fun i => by simp [markCell_markedTape]⟩
+  | singleton c =>
+    have hc := hS c ⟨0, rfl⟩
+    exact ⟨_, .refl (Fin.append_mem_append hc hc), fun i => by simp [markCell_markedTape]⟩
   | snoc p c hc ih =>
     obtain ⟨helpers, hrun, hhelpers⟩ := ih fun d hd => hS d (RelSeries.mem_snoc.mpr (.inl hd))
     rcases p.last.state.eq_none_or_eq_some with hq | ⟨q, hq⟩
@@ -125,8 +127,8 @@ private theorem runsWithin_withHelpers (p : tm.RunPath input) {S : Fin k → Fin
         simp [RunPath.visitedByTapeHead_snoc, hhelpers, markCell_markedTape]⟩
       have hc := hS _ (RelSeries.mem_snoc.mpr (.inr rfl))
       rw [RelSeries.head_snoc, RelSeries.last_snoc]
-      exact hrun.trans (.single
-        ⟨step_iff.mpr (step_withHelpers tm mark hq helpers), Fin.append_mem_append hc hc⟩)
+      exact hrun.trans (.single (step_iff.mpr (step_withHelpers tm mark hq helpers)) hrun.last_mem
+        (Fin.append_mem_append hc hc))
 
 /-- `tm` with helper tapes that end up marking the cells its heads visit: it writes `origin` on
 cell `0` of every helper tape, runs `tm.withHelpers mark`, and marks the cells the heads end on. -/
