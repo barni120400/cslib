@@ -82,6 +82,13 @@ lemma numCells_mono {S T : NonemptyInterval ℤ} (h : S ≤ T) : numCells S ≤ 
   simp only [numCells, NonemptyInterval.length]
   omega
 
+/-- Two intervals sharing a cell have no more cells together than apart. -/
+lemma numCells_sup_le {S T : NonemptyInterval ℤ} {z : ℤ} (hS : z ∈ S) (hT : z ∈ T) :
+    numCells (S ⊔ T) ≤ numCells S + numCells T := by
+  rw [NonemptyInterval.mem_def] at hS hT
+  simp only [numCells, NonemptyInterval.length, NonemptyInterval.fst_sup, NonemptyInterval.snd_sup]
+  omega
+
 end Turing
 
 namespace Turing.MultiTapeNTM
@@ -126,6 +133,15 @@ lemma space_le_sum (p : ntm.RunPath input) {S : Fin k → NonemptyInterval ℤ}
 lemma visitedByTapeHead_le_of_subset {p q : ntm.RunPath input} (h : ∀ c ∈ q, c ∈ p) (i : Fin k) :
     q.visitedByTapeHead i ≤ p.visitedByTapeHead i :=
   q.visitedByTapeHead_le fun c hc ↦ p.workTapePos_mem_visitedByTapeHead (h c hc) i
+
+/-- Joining two paths visits the hull of the cells they visit. -/
+lemma visitedByTapeHead_smash_le {p q : ntm.RunPath input} (h : p.last = q.head) (i : Fin k) :
+    visitedByTapeHead (p.smash q h) i ≤ p.visitedByTapeHead i ⊔ q.visitedByTapeHead i :=
+  visitedByTapeHead_le _ fun _ hc => (RelSeries.mem_or_mem_of_mem_smash hc).elim
+    (fun hc => NonemptyInterval.coe_subset_coe.mpr le_sup_left
+      (p.workTapePos_mem_visitedByTapeHead hc i))
+    fun hc => NonemptyInterval.coe_subset_coe.mpr le_sup_right
+      (q.workTapePos_mem_visitedByTapeHead hc i)
 
 /-- A prefix of a path visits only cells that the path visits. -/
 lemma visitedByTapeHead_take_le (p : ntm.RunPath input) (j : Fin (p.length + 1)) (i : Fin k) :

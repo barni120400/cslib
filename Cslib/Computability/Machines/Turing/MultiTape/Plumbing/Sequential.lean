@@ -60,23 +60,17 @@ theorem exists_runPath_seq {p₀ : tm₀.RunPath input} (h₀ : p₀.last.Halted
     (q₀.map (combineLeftHom (handOver_some _))).smash (p₁.map combineRightHom)
     (by simp [hl₀, h₁, Cfg.mapState, Cfg.withState, show p₀.last.state = none from h₀])
   have hv (i : Fin k) : p.visitedByTapeHead i ≤ p₀.visitedByTapeHead i ⊔ p₁.visitedByTapeHead i :=
-    p.visitedByTapeHead_le fun c hc => by
-      rcases RelSeries.mem_or_mem_of_mem_smash hc with hc | hc <;>
-        obtain ⟨c', hc', rfl⟩ := RelSeries.exists_of_mem_map hc
-      · exact NonemptyInterval.coe_subset_coe.mpr le_sup_left
-          (p₀.workTapePos_mem_visitedByTapeHead (hmem₀ c' hc') i)
-      · exact NonemptyInterval.coe_subset_coe.mpr le_sup_right
-          (p₁.workTapePos_mem_visitedByTapeHead hc' i)
-  -- the two parts share the cell where `tm₀` halts, so their hull has no more cells than they do
-  refine ⟨p, by simp [p, hh₀], by simp [p], by simp [p]; lia,
-    (Finset.sum_le_sum fun i _ => ?_).trans_eq Finset.sum_add_distrib, hv⟩
-  have hm₀ := p₀.workTapePos_mem_visitedByTapeHead p₀.last_mem i
-  have hm₁ := p₁.workTapePos_mem_visitedByTapeHead p₁.head_mem i
-  have := NonemptyInterval.le_def.mp (hv i)
-  simp only [h₁, Cfg.withState, NonemptyInterval.mem_def] at hm₀ hm₁
-  simp only [MultiTapeNTM.RunPath.spaceUsedByTape, numCells, NonemptyInterval.length,
-    NonemptyInterval.fst_sup, NonemptyInterval.snd_sup] at this ⊢
-  omega
+    (MultiTapeNTM.RunPath.visitedByTapeHead_smash_le _ i).trans <| sup_le_sup
+      (MultiTapeNTM.RunPath.visitedByTapeHead_le _ fun _ hc =>
+        let ⟨c, hc, e⟩ := RelSeries.exists_of_mem_map hc
+        e ▸ p₀.workTapePos_mem_visitedByTapeHead (hmem₀ c hc) i)
+      (MultiTapeNTM.RunPath.visitedByTapeHead_map _ _ fun _ _ => rfl).le
+  -- the two paths share the cell where `tm₀` halts
+  exact ⟨p, by simp [p, hh₀], by simp [p], by simp [p]; lia,
+    (Finset.sum_le_sum fun i _ => (numCells_mono (hv i)).trans <|
+      numCells_sup_le (p₀.workTapePos_mem_visitedByTapeHead p₀.last_mem i)
+        (by simpa [h₁] using p₁.workTapePos_mem_visitedByTapeHead p₁.head_mem i)).trans_eq
+      Finset.sum_add_distrib, hv⟩
 
 /-- **Sequential composition of transformations.** If the postcondition of the first
 transformation implies the precondition of the second, the composed machine performs the two
