@@ -7,7 +7,6 @@ Authors: Christian Reitwiessner
 module
 
 public import Cslib.Computability.Encoding.Basic
-public import Cslib.Computability.Machines.Turing.MultiTape.Combinators.AlmostConstant
 public import Cslib.Computability.Machines.Turing.MultiTape.Transducer
 
 /-!
@@ -26,8 +25,6 @@ words, and this function realizes the function on values in the sense of `Cslib.
   function on Boolean words is computable within the same bounds.
 * `Turing.MultiTapeTM.ComputableInTimeAndSpace.congr_out`: the output type and encoding of a
   computable function can be replaced by ones that yield the same code words.
-* `Turing.MultiTapeTM.computableInTimeAndSpace_const`: constant functions are computable in
-  constant time and zero space.
 -/
 
 public section
@@ -64,13 +61,5 @@ theorem ComputableInTimeAndSpace.congr_out {f : α → β} {f' : α → γ} {enc
     ComputableInTimeAndSpace f' encIn encOut' t s := by
   obtain ⟨k, State, hfinite, tm, htm⟩ := h
   exact ⟨k, State, hfinite, tm, fun a => by rw [henc a]; exact htm a⟩
-
-/-- A constant function is computable in the length of the code of its value plus two steps, and
-in zero space, relative to every input encoding. -/
-theorem computableInTimeAndSpace_const (b : β) :
-    ComputableInTimeAndSpace (fun _ : α => b) encIn encOut (fun _ => (encOut b).length + 2)
-      (fun _ => 0) :=
-  (computableInTimeAndSpace_almostConstTime _ ∅ (encOut b) (by simp)).mono
-    (fun _ => by simp only [almostConstTime, Finset.sup_empty, bot_eq_zero]; lia) fun _ => le_rfl
 
 end Turing.MultiTapeTM

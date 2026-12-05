@@ -7,6 +7,7 @@ Authors: Christian Reitwiessner
 module
 
 public import Cslib.Computability.Encoding.Basic
+public import Cslib.Computability.Machines.Turing.MultiTape.Combinators.TransduceOutput
 public import Cslib.Computability.Machines.Turing.MultiTape.Transducer
 import Mathlib.Data.Fintype.Option
 
@@ -99,5 +100,28 @@ theorem computableInTimeAndSpace_headCases (e : List Bool) (g : Bool → List Bo
   (computableInTimeAndSpace_of_subsequential (headCasesTransducer e g keep)
     (headCases e g keep) fun w => congrFun₂ (evalFrom_headCases e g keep) _ w).mono
     (fun _ => by lia [length_headCases_le]) fun _ => le_rfl
+
+/-- Post-composing a computable function with `headCases e g keep` keeps it computable, in the same
+space. -/
+theorem ComputableInTimeAndSpace.headCases {α β γ : Type*} {f : α → β} {g' : β → γ}
+    {encIn : α ↪ List Bool} {encOut : β ↪ List Bool} {encOut' : γ ↪ List Bool} {t s : α → ℕ}
+    (e : List Bool) (g : Bool → List Bool) (keep : Bool → Bool)
+    (h : ComputableInTimeAndSpace f encIn encOut t s)
+    (hg : Realizes (Cslib.Encoding.headCases e g keep) g' encOut encOut') :
+    ComputableInTimeAndSpace (g' ∘ f) encIn encOut' (fun a => t a + (encOut' (g' (f a))).length)
+      s :=
+  h.transduceOutput (headCasesTransducer e g keep)
+    fun b => (congrFun₂ (evalFrom_headCases e g keep) none _).trans (hg b)
+
+/-- Prepending a fixed bit `c` to the output of a computable function keeps it computable, in the
+same space. -/
+theorem ComputableInTimeAndSpace.cons {α β γ : Type*} {f : α → β} {g' : β → γ}
+    {encIn : α ↪ List Bool} {encOut : β ↪ List Bool} {encOut' : γ ↪ List Bool} {t s : α → ℕ}
+    (c : Bool) (h : ComputableInTimeAndSpace f encIn encOut t s)
+    (henc : ∀ b, encOut' (g' b) = c :: encOut b) :
+    ComputableInTimeAndSpace (g' ∘ f) encIn encOut' (fun a => 2 * t a + 1) s :=
+  (h.headCases [c] (fun b => [c, b]) (fun _ => true) fun b => by
+    rw [henc]; cases encOut b <;> rfl).mono
+    (fun a => by have := h.length_le a; simp [henc]; lia) fun _ => le_rfl
 
 end Turing.MultiTapeTM

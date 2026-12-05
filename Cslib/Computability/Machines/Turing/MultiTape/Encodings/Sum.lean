@@ -6,7 +6,7 @@ Authors: Christian Reitwiessner
 
 module
 
-public import Cslib.Computability.Machines.Turing.MultiTape.Combinators.Concatenate
+public import Cslib.Computability.Machines.Turing.MultiTape.Combinators.AlmostConstant
 public import Cslib.Computability.Machines.Turing.MultiTape.Encodings.Basic
 public import Cslib.Computability.Machines.Turing.MultiTape.Encodings.HeadCases
 
@@ -45,33 +45,27 @@ variable {α β γ : Type*} {enc₁ : α ↪ List Bool} {enc₂ : β ↪ List Bo
 
 /-! ### Constructors -/
 
-/-- `Sum.inl` of a computable function is computable in time `t + 8` and space `3 * s`: a machine
-emitting the tag runs first, the input is rewound, and the machine computing the component appends
-its output. -/
+/-- `Sum.inl` of a computable function is computable in time `2 * t + 1` and space `s`: the tag
+bit is prepended to its output. -/
 theorem ComputableInTimeAndSpace.sum_inl {f : γ → α}
     (h : ComputableInTimeAndSpace f encIn enc₁ t s) :
     ComputableInTimeAndSpace (fun x => (Sum.inl (f x) : α ⊕ β)) encIn (encSum enc₁ enc₂)
-      (fun x => t x + 8) (fun x => 3 * s x) :=
-  ((computableInTimeAndSpace_const (encOut := encBool) false).concatenate h fun _ => rfl).mono
-    (by grind) fun _ => by lia
+      (fun x => 2 * t x + 1) s :=
+  h.cons false fun _ => rfl
 
-/-- `Sum.inr` of a computable function is computable in time `t + 8` and space `3 * s`, as for
-`sum_inl`. -/
+/-- `Sum.inr` of a computable function is computable in time `2 * t + 1` and space `s`. -/
 theorem ComputableInTimeAndSpace.sum_inr {f : γ → β}
     (h : ComputableInTimeAndSpace f encIn enc₂ t s) :
     ComputableInTimeAndSpace (fun x => (Sum.inr (f x) : α ⊕ β)) encIn (encSum enc₁ enc₂)
-      (fun x => t x + 8) (fun x => 3 * s x) :=
-  ((computableInTimeAndSpace_const (encOut := encBool) true).concatenate h fun _ => rfl).mono
-    (by grind) fun _ => by lia
+      (fun x => 2 * t x + 1) s :=
+  h.cons true fun _ => rfl
 
-/-- `some` of a computable function is computable in time `t + 8` and space `3 * s`, as for
-`sum_inl`. -/
+/-- `some` of a computable function is computable in time `2 * t + 1` and space `s`. -/
 theorem ComputableInTimeAndSpace.option_some {f : γ → α}
     (h : ComputableInTimeAndSpace f encIn enc₁ t s) :
     ComputableInTimeAndSpace (fun x => some (f x)) encIn (encOption enc₁)
-      (fun x => t x + 8) (fun x => 3 * s x) :=
-  ((computableInTimeAndSpace_const (encOut := encBool) true).concatenate h fun _ => rfl).mono
-    (by grind) fun _ => by lia
+      (fun x => 2 * t x + 1) s :=
+  h.cons true fun _ => rfl
 
 /-! ### Sums -/
 
