@@ -152,11 +152,11 @@ theorem transformsTapes_nop (k : ℕ) (Symbol : Type*) :
   -- the heads never move, so each head visits only the single cell `0`
   refine ⟨ws, [], ⟨rfl, rfl⟩, .ofDeterministic _ (wordsCfg input (some ()) ws out) 1, rfl,
     by rw [List.append_nil]; exact runFrom_nop_one ws out, le_rfl,
-    (RunPath.space_le_sum_card _ (S := fun _ => {0}) ?_).trans_eq (by simp)⟩
+    (RunPath.space_le_sum _ (S := fun _ => .pure 0) ?_).trans_eq (by simp [numCells])⟩
   rintro _ ⟨⟨m, hm⟩, rfl⟩ i
   change m < 2 at hm
   rcases (by omega : m = 0 ∨ m = 1) with rfl | rfl <;>
-    simp [RunPath.ofDeterministic]
+    simp [RunPath.ofDeterministic, NonemptyInterval.mem_def]
 
 end Nop
 

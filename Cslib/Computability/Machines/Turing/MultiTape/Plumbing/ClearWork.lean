@@ -70,9 +70,9 @@ public theorem transformsTapes_clearWork (w : List Symbol) :
     (show p.length ≤ w.length + 1 + (w.length + 2) from ht).trans (by lia), ?_⟩
   -- both passes keep the head within `[-1, w.length]`
   rw [MultiTapeNTM.RunPath.space, Fin.sum_univ_one]
-  refine (Finset.card_le_card (t := .Icc (-1 : ℤ) w.length)
-    ((hvisited 0).trans (Finset.union_subset ?_ ?_))).trans (by simp; lia) <;>
-    refine Finset.image_subset_iff.mpr fun m _ => Finset.mem_Icc.2 ?_
+  refine (numCells_mono (T := ⟨(-1, w.length), by lia⟩)
+    ((hvisited 0).trans (sup_le ?_ ?_))).trans (by simp) <;>
+    refine MultiTapeNTM.RunPath.visitedByTapeHead_le _ fun _ ⟨m, hm⟩ => hm ▸ ?_
   · exact Set.Icc_subset_Icc_left (by lia)
       (workTapePos_runFrom_forwardWork (input := input) 1 w out (Nat.zero_le w.length) m)
   · exact workTapePos_runFrom_rewindWork (some none) (input := input) 1 (tapeOfList w) out rfl
