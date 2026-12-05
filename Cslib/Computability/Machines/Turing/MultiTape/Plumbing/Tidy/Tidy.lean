@@ -69,14 +69,13 @@ theorem ComputesInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k 
     rw [RunPath.spaceUsedByTape, hV i, Int.card_Icc, Int.card_Icc]
     lia
   have hin : (p.last.inputPos : ℕ) ≤ 1 + p.length := by
-    simpa [hhead, add_comm] using
-      (p.runsWithin fun c hc i => p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩).inputPos_le
+    simpa [hhead, add_comm] using inputPos_last_runPath_le p
   have h₂ := transformsWithin_cleanAll hmo hhead l r hV
   -- `track`, then `cleanAll`, then the input head is rewound
   refine ⟨Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1))
     fun i => Finset.Icc (l i - 1) (r i + 1), ?_,
     ((((transformsWithin_track tm mark origin hhead hhalt).mono le_rfl ?_).seq h₂).seq
-      (transformsWithin_rewindInput _ h₂.workTapePos_mem)).mono ?_ fun _ => subset_rfl⟩
+      (transformsWithin_rewindInput _ h₂.last_mem)).mono ?_ fun _ => subset_rfl⟩
   · simp only [Fin.sum_univ_add, Fin.append_left, Fin.append_right]
     lia
   · simpa [Fin.forall_fin_add] using hS
