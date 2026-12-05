@@ -32,16 +32,6 @@ theorem castAdd_ne_natAdd (i : Fin m) (j : Fin n) : castAdd n i ≠ natAdd m j :
 theorem append_addNat (a b : Fin n → α) (i : Fin n) : append a b (i.addNat n) = b i := by
   rw [← natAdd_eq_addNat, append_right]
 
-/-- The first of two appended entries. -/
-@[simp]
-theorem append_one_zero (a b : Fin 1 → α) : append a b 0 = a 0 :=
-  rfl
-
-/-- The second of two appended entries. -/
-@[simp]
-theorem append_one_one (a b : Fin 1 → α) : append a b 1 = b 0 :=
-  rfl
-
 /-- Appending two constant tuples with the same value gives a constant tuple. -/
 @[simp]
 theorem append_const (a : α) : append (fun _ : Fin m => a) (fun _ : Fin n => a) = fun _ => a :=
