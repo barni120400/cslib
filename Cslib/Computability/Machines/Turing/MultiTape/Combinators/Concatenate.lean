@@ -8,6 +8,7 @@ module
 
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.RewindInput
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Sequential
+public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Basic.Finite.Sum
 public import Cslib.Foundations.Data.Fin.Tuple
 
@@ -44,40 +45,28 @@ theorem ComputesInTimeAndSpace.concatenate {tm₁ : MultiTapeTM k₁ Symbol Stat
     (h₂ : tm₂.ComputesInTimeAndSpace input out₂ t₂ s₂) :
     (tm₁.concatenate tm₂).ComputesInTimeAndSpace input (out₁ ++ out₂)
       (2 * t₁ + t₂ + 2) (s₁ + s₂ + 2 * (k₁ + k₂)) := by
-  obtain ⟨p₁, hh₁, halt₁, rfl, ht₁, hs₁⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h₁
-  obtain ⟨p₂, hh₂, halt₂, rfl, ht₂, hs₂⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h₂
-  have h0₁ (i : Fin k₁) : (0 : ℤ) ∈ p₁.visitedByTapeHead i :=
-    p₁.mem_visitedByTapeHead.mpr ⟨_, p₁.head_mem, by rw [hh₁]; rfl⟩
-  have h0₂ (j : Fin k₂) : (0 : ℤ) ∈ p₂.visitedByTapeHead j :=
-    p₂.mem_visitedByTapeHead.mpr ⟨_, p₂.head_mem, by rw [hh₂]; rfl⟩
+  obtain ⟨d₁, S₁, r₁, rfl, h0₁, hs₁⟩ := computesInTimeAndSpace_iff_transformsWithin.mp h₁
+  obtain ⟨d₂, S₂, r₂, rfl, h0₂, hs₂⟩ := computesInTimeAndSpace_iff_transformsWithin.mp h₂
+  have h0 (l : Fin (k₁ + k₂)) : (0 : ℤ) ∈ Fin.append S₁ S₂ l := by
+    cases l using Fin.addCases <;> simp [h0₁, h0₂]
+  -- the tapes when `tm₁` has halted
+  let D₁ : Tapes (k₁ + k₂) Symbol input := ⟨d₁.inputPos, Fin.append d₁.workTapes fun _ _ => none,
+    Fin.append d₁.workTapePos fun _ => 0, d₁.output⟩
   -- run `tm₁` on the first tapes, rewind the input, run `tm₂` on the last tapes
-  have ha := runsWithin_extendTapes (Fin.castAddEmb k₂) p₁.runsWithin (fun _ _ => none)
-    (fun _ => 0) (T := Fin.append p₁.visitedByTapeHead p₂.visitedByTapeHead) (by simp)
-    fun l _ => by simpa using Fin.append_mem_append h0₁ h0₂ l
-  let c := embed (Fin.castAddEmb k₂) p₁.last (fun _ _ => none) fun _ => 0
-  have hr := runsWithin_rewindInput c ha.workTapePos_mem_right
-  have hj (j : Fin k₂) : Fin.natAddEmb k₁ j ∉ Set.range (Fin.castAddEmb k₂) := by
-    simp [Fin.castAdd_ne_natAdd]
-  have hb := runsWithin_extendTapes (Fin.natAddEmb k₁)
-    (p₂.runsWithin.map (tm₂.prependOutputHom p₁.last.output) fun _ hd => hd) c.workTapes
-    c.workTapePos (by simp) fun l _ => ha.workTapePos_mem_right l
-  rw [hh₂, MultiTapeNTM.prependOutputHom_apply, embed_eq_of_forall_embed _ _
-    (fun j => embed_workTapes_of_notMem_range _ _ _ _ (hj j))
-    fun j => embed_workTapePos_of_notMem_range _ _ _ _ (hj j)] at hb
-  simp only [Cfg.prependOutput, MultiTapeNTM.initCfg, Cfg.init, List.append_nil] at hb
-  obtain ⟨P, hPhead, hPlast, hPt, hPS⟩ := runsWithin_seq (runsWithin_seq ha halt₁ hr) rfl hb
-  have hin : p₁.last.inputPos.val ≤ 1 + p₁.length := by
-    simpa [hh₁, add_comm] using inputPos_last_runPath_le p₁
-  rw [MultiTapeTM.concatenate, computesInTimeAndSpace_iff_exists_runPath]
-  refine ⟨P, hPhead.trans ?_, by simpa [hPlast, Cfg.Halted] using halt₂, by simp [hPlast, c],
-    hPt.trans ?_, (P.space_le_sum_card hPS).trans ?_⟩
-  · rw [hh₁, embed_eq_of_forall_embed _ _ (fun _ => rfl) fun _ => rfl]
-    rfl
-  · simp only [c, embed_inputPos]
-    lia
-  · simp only [Fin.sum_univ_add, Fin.append_left, Fin.append_right]
-    change p₁.space + p₂.space ≤ _
-    lia
+  have ha : (tm₁.extendTapes (Fin.castAddEmb k₂)).TransformsWithin (.init _ input) D₁ t₁
+      (Fin.append S₁ S₂) :=
+    .extendTapes _ (by simpa [Tapes.restrict, Tapes.init, D₁] using r₁)
+      (fun l hl => by cases l using Fin.addCases <;> simp_all [D₁, Tapes.init]) fun l _ => h0 l
+  have hb : (tm₂.extendTapes (Fin.natAddEmb k₁)).TransformsWithin
+      ⟨1, D₁.workTapes, D₁.workTapePos, D₁.output⟩
+      ⟨d₂.inputPos, Fin.append d₁.workTapes d₂.workTapes,
+        Fin.append d₁.workTapePos d₂.workTapePos, d₁.output ++ d₂.output⟩ t₂ (Fin.append S₁ S₂) :=
+    .extendTapes _ (by simpa [Tapes.restrict, Tapes.init, D₁] using r₂.prependOutput d₁.output)
+      (fun l hl => by cases l using Fin.addCases <;> simp_all [D₁]) fun l _ => ha.workTapePos_mem l
+  have hin : d₁.inputPos.val ≤ 1 + t₁ := by simpa [Tapes.init] using r₁.inputPos_le
+  exact computesInTimeAndSpace_iff_transformsWithin.mpr ⟨_, _,
+    ((ha.seq (transformsWithin_rewindInput D₁ ha.workTapePos_mem)).seq hb).mono (by grind)
+      fun _ => subset_rfl, rfl, h0, by simp [Fin.sum_univ_add]; lia⟩
 
 /-- Compute a function whose encoded output is the concatenation of two computed outputs.
 The input encoding is shared; the output types and encodings may differ. -/

@@ -23,7 +23,7 @@ a symbol keeps it. With `s = none` it erases the helper cell.
 
 * `Turing.MultiTapeTM.markCell`: what the machine writes on a helper tape.
 * `Turing.MultiTapeTM.markHeads`: the machine.
-* `Turing.MultiTapeTM.runsWithin_markHeads`: its run, of one step.
+* `Turing.MultiTapeTM.transformsWithin_markHeads`: its run, of one step.
 -/
 
 @[expose] public section
@@ -37,38 +37,32 @@ other cell keeps its symbol, and with `s = none` the cell is erased. -/
 def markCell (s : Option Symbol) (helper : ℤ → Option Symbol) (x : ℤ) : ℤ → Option Symbol :=
   Function.update helper x (s.map (helper x).getD)
 
-/-- Marking a cell twice is marking it once. -/
-@[simp]
-lemma markCell_markCell (s : Option Symbol) (helper : ℤ → Option Symbol) (x : ℤ) :
-    markCell s (markCell s helper x) x = markCell s helper x := by
-  cases s <;> simp [markCell]
-
 /-- The one-step machine that marks the helper cell under each head by `s`, as `markCell` does. -/
 def markHeads (k : ℕ) (s : Option Symbol) : MultiTapeTM (k + k) Symbol Unit :=
   ofTr () fun _ _ work =>
     Action.withHelpers ⟨0, fun _ => (none, 0), none, none⟩ fun i =>
       some (s.map (work (Fin.natAdd k i)).getD)
 
-/-- **The run of `markHeads`.** Started on a configuration with helper tapes, it halts after one
-step, having marked the helper cell under each head. -/
-theorem runsWithin_markHeads (s : Option Symbol) (c : Cfg k Symbol State input)
+/-- **The run of `markHeads`.** Started on tapes with helper tapes, it halts after one step, having
+marked the helper cell under each head. -/
+theorem transformsWithin_markHeads (s : Option Symbol) (c : Cfg k Symbol State input)
     (helpers : Fin k → ℤ → Option Symbol) {S : Fin k → Finset ℤ}
     (hS : ∀ i, c.workTapePos i ∈ S i) :
-    (markHeads k s).RunsWithin (Fin.append S S) ((c.withHelpers helpers).withState (some ()))
-      ((c.withHelpers fun i => markCell s (helpers i) (c.workTapePos i)).withState none) 1 := by
-  have hS' := Fin.append_mem_append hS hS
-  refine .single (step_iff.mpr ?_) hS' hS'
-  rw [show (c.withHelpers helpers).withState (some ()) = (c.withState (some ())).withHelpers helpers
-    from rfl, step_of_state rfl, markHeads, tr_ofTr, Cfg.workTapeSymbols_withHelpers,
-    Action.apply_withHelpers]
-  simp [Action.apply, Cfg.withState, Cfg.withHelpers, markCell]
+    (markHeads k s).TransformsWithin (c.withHelpers helpers).tapes
+      (c.withHelpers fun i => markCell s (helpers i) (c.workTapePos i)).tapes 1
+      (Fin.append S S) := by
+  refine .single ⟨step_iff.mpr ?_, Fin.append_mem_append hS hS⟩
+  rw [show (c.withHelpers helpers).tapes.cfg (some (markHeads k s).q₀) =
+    (c.withState (some ())).withHelpers helpers from rfl, step_of_state rfl, markHeads, tr_ofTr,
+    Cfg.workTapeSymbols_withHelpers, Action.apply_withHelpers]
+  simp [Action.apply, Cfg.withState, Cfg.withHelpers, Cfg.tapes, Tapes.cfg, markCell]
 
 /-- The run of `markHeads` on one work tape with its helper tape. -/
-theorem runsWithin_markHeads_pair (s : Option Symbol) {ip : Fin (input.length + 2)}
+theorem transformsWithin_markHeads_pair (s : Option Symbol) {ip : Fin (input.length + 2)}
     {tape helper : ℤ → Option Symbol} {x : ℤ} {out : List Symbol} {S : Finset ℤ} (hx : x ∈ S) :
-    (markHeads 1 s).RunsWithin (fun _ => S) (pairCfg (some ()) ip tape helper x out)
-      (pairCfg none ip tape (markCell s helper x) x out) 1 :=
-  (runsWithin_markHeads s ⟨none, ip, fun _ => tape, fun _ => x, out⟩ (fun _ => helper)
-    (S := fun _ => S) fun _ => hx).mono (fun j => by simp) le_rfl
+    (markHeads 1 s).TransformsWithin (.pair ip tape helper x out)
+      (.pair ip tape (markCell s helper x) x out) 1 fun _ => S :=
+  (transformsWithin_markHeads (State := Unit) s ⟨none, ip, fun _ => tape, fun _ => x, out⟩
+    (fun _ => helper) (S := fun _ => S) fun _ => hx).mono le_rfl fun j => by simp
 
 end Turing.MultiTapeTM
