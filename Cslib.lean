@@ -132,6 +132,7 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.Track
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.WalkOver
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.WordsCfg
+public import Cslib.Computability.Machines.Turing.MultiTape.RunsWithin
 public import Cslib.Computability.Machines.Turing.MultiTape.Space
 public import Cslib.Computability.Machines.Turing.MultiTape.TapeLemmas
 public import Cslib.Computability.Machines.Turing.MultiTape.Transducer

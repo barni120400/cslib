@@ -7,6 +7,7 @@ Authors: Christian Reitwiessner, Samuel Schlesinger
 module
 
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.WordsCfg
+public import Cslib.Computability.Machines.Turing.MultiTape.RunsWithin
 public import Cslib.Computability.Machines.Turing.MultiTape.TapeLemmas
 
 /-!
@@ -16,9 +17,9 @@ The interface through which combinators use machines: a machine reads words from
 and leaves words on them. A combinator composing such machines talks about words only, never about
 individual cells, head positions or the set of tapes a machine has touched.
 
-Configurations are described by *equalities*: `wordsCfg input q ws out` is the configuration whose
-work tape `i` holds exactly the word `ws i` (contents `tapeOfList (ws i)`, head at the start), with
-the input head at the start of the input and output `out`. A specification
+Tapes are described by *equalities*: `Tapes.words input ws out` are the tapes whose work tape `i`
+holds exactly the word `ws i` (contents `tapeOfList (ws i)`, head at the start), with the input
+head at the start of the input and output `out`. A specification
 `TransformsTapes tm P Q t S` says: started on word-holding tapes satisfying `P`, the machine
 transforms them (`Turing.MultiTapeNTM.TransformsWithin`) into the *normal form*
 `Tapes.words input ws' (out ++ emitted)` (every head reset to its initial position, tapes blank
@@ -35,6 +36,7 @@ compose: along a sequence the emitted words concatenate.
 
 ## Main definitions
 
+* `Turing.Tapes.words`: the tapes holding given words.
 * `Turing.MultiTapeTM.TransformsTapes`: the specification format described above.
 * `Turing.MultiTapeTM.nop`: the machine that does nothing.
 
@@ -48,11 +50,20 @@ compose: along a sequence the emitted words concatenate.
 
 @[expose] public section
 
-namespace Turing.MultiTapeTM
-
-open MultiTapeNTM
+namespace Turing
 
 variable {k : ℕ} {Symbol State : Type*} {input : List Symbol}
+
+/-- The tapes holding words: work tape `i` holds exactly the word `ws i` with its head at the
+start, the input head is at the start of the input and the output is `out`. -/
+@[simps -fullyApplied]
+def Tapes.words (input : List Symbol) (ws : Fin k → List Symbol) (out : List Symbol) :
+    Tapes k Symbol input :=
+  ⟨1, fun i => tapeOfList (ws i), fun _ => 0, out⟩
+
+namespace MultiTapeTM
+
+open MultiTapeNTM
 
 /-- `TransformsTapes tm P Q t S`: started in its initial state on tapes holding words `ws` that
 satisfy the precondition `P`, the machine halts after at most `t` steps on tapes holding words
@@ -96,9 +107,10 @@ def nop (k : ℕ) (Symbol : Type*) : MultiTapeTM k Symbol Unit :=
 /-- A single step of `nop` halts and leaves the words alone. -/
 @[simp]
 lemma step_nop (ws : Fin k → List Symbol) (out : List Symbol) :
-    (nop k Symbol).step (wordsCfg input (some ()) ws out) = wordsCfg input none ws out := by
+    (nop k Symbol).step ((Tapes.words input ws out).cfg (some ())) =
+      (Tapes.words input ws out).cfg none := by
   rw [step_of_state (by rfl)]
-  simp [nop, Action.apply, wordsCfg, SignType.cast]
+  simp [nop, Action.apply, Tapes.words, Tapes.cfg, SignType.cast]
 
 /-- **The machine that does nothing** halts in one step, leaving every word as it was and emitting
 nothing. Its heads never move. This is the first machine of the interface: it checks that the
@@ -111,4 +123,6 @@ theorem transformsTapes_nop (k : ℕ) (Symbol : Type*) :
 
 end Nop
 
-end Turing.MultiTapeTM
+end MultiTapeTM
+
+end Turing
