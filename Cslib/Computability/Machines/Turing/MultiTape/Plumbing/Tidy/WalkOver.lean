@@ -26,8 +26,8 @@ marked while the others are cleaned.
 * `Turing.MultiTapeTM.walkOver`: the machine.
 * `Turing.MultiTapeTM.WalkOver.step_move` and `Turing.MultiTapeTM.WalkOver.step_stop`: its step
   on a cell it walks over, and on the cell it halts on.
-* `Turing.MultiTapeTM.runsWithin_walkOver`: its run from cell `x` over `n` cells when it does not
-  erase.
+* `Turing.MultiTapeTM.transformsWithin_walkOver`: its run from cell `x` over `n` cells when it
+  does not erase.
 -/
 
 @[expose] public section
@@ -57,18 +57,19 @@ open scoped Classical in
 /-- Walking over a cell: the heads move by `d`. With `erase = some s` the work cell is blanked, and
 the helper cell if it holds `s`. -/
 lemma step_move (h : (helper x).isSome = marked) :
-    (walkOver d marked erase).step (pairCfg (some ()) ip tape helper x out) =
-      pairCfg (some ()) ip (erase.elim tape fun _ => Function.update tape x none)
+    (walkOver d marked erase).step ((Tapes.pair ip tape helper x out).cfg (some ())) =
+      (Tapes.pair ip (erase.elim tape fun _ => Function.update tape x none)
         (erase.elim helper fun s =>
-          if helper x = some s then Function.update helper x none else helper) (x + d) out := by
+          if helper x = some s then Function.update helper x none else helper) (x + d) out).cfg
+        (some ()) := by
   cases erase with
   | none => simp [walkOver, h]
   | some s => simp [walkOver, h]; split_ifs with hs <;> simp [hs]
 
 /-- Halting on a cell that is not walked over: nothing changes. -/
 lemma step_stop (h : (helper x).isSome ≠ marked) :
-    (walkOver d marked erase).step (pairCfg (some ()) ip tape helper x out) =
-      pairCfg none ip tape helper x out := by
+    (walkOver d marked erase).step ((Tapes.pair ip tape helper x out).cfg (some ())) =
+      (Tapes.pair ip tape helper x out).cfg none := by
   simp [walkOver, h]
 
 end WalkOver
@@ -78,22 +79,22 @@ open WalkOver
 /-- **The run of `walkOver`.** If the `n` cells from cell `x` in direction `d` are walked over and
 the next cell `y` is not, the machine started on cell `x` halts on cell `y` after `n + 1` steps.
 Without erasing, it leaves the tapes as they are. -/
-theorem runsWithin_walkOver (d : SignType) (marked : Bool) (n : ℕ) {S : Finset ℤ}
+theorem transformsWithin_walkOver (d : SignType) (marked : Bool) (n : ℕ) {S : Finset ℤ}
     (hy : y = x + d * n) (hwalk : ∀ j < n, (helper (x + d * j)).isSome = marked)
     (hstop : (helper y).isSome ≠ marked) (hS : ∀ j ≤ n, x + d * j ∈ S) :
-    (walkOver d marked).RunsWithin (fun _ => S)
-      (pairCfg (some ()) ip tape helper x out) (pairCfg none ip tape helper y out) (n + 1) := by
+    (walkOver d marked).TransformsWithin (.pair ip tape helper x out)
+      (.pair ip tape helper y out) (n + 1) fun _ => S := by
   induction n generalizing x with
   | zero =>
     obtain rfl : x = y := by simpa using hy.symm
-    have hx : x ∈ S := by simpa using hS 0 le_rfl
-    exact .single (step_iff.mpr (step_stop hstop)) (by simpa) (by simpa)
+    exact .single ⟨step_iff.mpr (step_stop hstop), by simpa using hS 0 le_rfl⟩
   | succ n ih =>
     have hj (j : ℕ) : x + d * ((j + 1 : ℕ) : ℤ) = x + d + d * j := by
       push_cast
       grind
-    exact (ih (x := x + d) (by rw [hy, hj]) (fun j hj' => hj j ▸ hwalk (j + 1) (by lia))
-      fun j hj' => hj j ▸ hS (j + 1) (by lia)).head
-      (step_iff.mpr (step_move (by simpa using hwalk 0 (by lia)))) (by simpa using hS 0 (by lia))
+    exact .head ⟨step_iff.mpr (step_move (by simpa using hwalk 0 (by lia))),
+        by simpa using hS 1 (by lia)⟩
+      (ih (x := x + d) (by rw [hy, hj]) (fun j hj' => hj j ▸ hwalk (j + 1) (by lia))
+        fun j hj' => hj j ▸ hS (j + 1) (by lia))
 
 end Turing.MultiTapeTM
