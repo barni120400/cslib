@@ -12,8 +12,9 @@ public import Mathlib.Data.Fin.Tuple.Basic
 /-!
 # Appending tuples
 
-Lemmas about `Fin.append` not (yet) in Mathlib: the two parts of an appended tuple never overlap
-and appending commutes with post-composition and with updating an entry on either side.
+Lemmas about `Fin.append` not (yet) in Mathlib: the two parts of an appended tuple never overlap,
+appending commutes with post-composition and with updating an entry on either side, and the value
+at `Fin.addNat`.
 -/
 
 @[expose] public section
@@ -47,5 +48,10 @@ theorem append_update_right (a : Fin m → α) (b : Fin n → α) (i : Fin n) (x
   cases l using addCases with
   | left j => simp [Function.update_of_ne (castAdd_ne_natAdd j i)]
   | right j => simp [Function.update_apply]
+
+/-- `Fin.append` at `i.addNat n`, the simp normal form of `natAdd n i` in `Fin (n + n)`. -/
+@[simp]
+theorem append_addNat (a b : Fin n → α) (i : Fin n) : append a b (i.addNat n) = b i := by
+  rw [← natAdd_eq_addNat, append_right]
 
 end Fin
