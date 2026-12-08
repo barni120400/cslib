@@ -131,6 +131,7 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsT
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.WordsCfg
 public import Cslib.Computability.Machines.Turing.MultiTape.RunsWithin
 public import Cslib.Computability.Machines.Turing.MultiTape.Space
+public import Cslib.Computability.Machines.Turing.MultiTape.Space.TransformsWithin
 public import Cslib.Computability.Machines.Turing.MultiTape.TapeLemmas
 public import Cslib.Computability.Machines.Turing.MultiTape.Transducer
 public import Cslib.Computability.Machines.Turing.SingleTape.Defs
@@ -203,6 +204,7 @@ public import Cslib.Foundations.Order.AlgebraIntervals
 public import Cslib.Foundations.Order.FixedPoints
 public import Cslib.Foundations.Order.Heyting
 public import Cslib.Foundations.Order.Huntington
+public import Cslib.Foundations.Order.RelSeries
 public import Cslib.Foundations.Relation.Attr
 public import Cslib.Foundations.Relation.Basic
 public import Cslib.Foundations.Relation.Confluence
