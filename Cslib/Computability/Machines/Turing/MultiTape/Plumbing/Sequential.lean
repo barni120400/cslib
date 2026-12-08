@@ -10,7 +10,7 @@ public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Basic.Finite.Sum
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.ExtendTapes
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
-public import Cslib.Computability.Machines.Turing.MultiTape.RunsWithin
+public import Cslib.Computability.Machines.Turing.MultiTape.Space.TransformsWithin
 
 /-!
 # Sequential composition of machines on shared tapes
