@@ -74,12 +74,12 @@ theorem transformsWithin_walkOver_clean (hmo : mark ≠ origin) (hl : l ≤ 0) (
     obtain rfl : x = l - 1 := by lia
     obtain rfl : tape = fun _ => none := funext fun z => by grind
     rw [Finset.Icc_eq_empty (by lia : ¬l ≤ l - 1)]
-    exact .single (step_iff.mpr (step_stop (by simp [isSome_markedTape]; lia))) (by simp; lia)
-      (by simp; lia)
+    exact .single (mem_stepRel_iff.mpr (step_stop (by simp [isSome_markedTape]; lia)))
+      (by simp; lia) (by simp; lia)
   | succ n ih =>
     have h := ih (x := x - 1) (tape := Function.update tape x none) (by lia)
       (fun z hz => by grind [Function.update_apply]) (by lia) (by lia)
-    refine .head (step_iff.mpr ?_) (by simp; lia) h
+    refine .head (mem_stepRel_iff.mpr ?_) (by simp; lia) h
     rw [step_move (by simp [isSome_markedTape]; lia)]
     simp [markedTape_erase hmo (by lia : l ≤ x), sub_eq_add_neg]
 
