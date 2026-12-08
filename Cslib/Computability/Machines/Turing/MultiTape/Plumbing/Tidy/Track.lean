@@ -127,8 +127,8 @@ private theorem runsWithin_withHelpers (p : tm.RunPath input) {S : Fin k → Fin
         simp [RunPath.visitedByTapeHead_snoc, hhelpers, markCell_markedTape]⟩
       have hc := hS _ (RelSeries.mem_snoc.mpr (.inr rfl))
       rw [RelSeries.head_snoc, RelSeries.last_snoc]
-      exact hrun.trans (.single (mem_stepRel_iff.mpr (step_withHelpers tm mark hq helpers)) hrun.last_mem
-        (Fin.append_mem_append hc hc))
+      exact hrun.trans (.single (mem_stepRel_iff.mpr (step_withHelpers tm mark hq helpers))
+        hrun.last_mem (Fin.append_mem_append hc hc))
 
 /-- `tm` with helper tapes that end up marking the cells its heads visit: it writes `origin` on
 cell `0` of every helper tape, runs `tm.withHelpers mark`, and marks the cells the heads end on. -/
