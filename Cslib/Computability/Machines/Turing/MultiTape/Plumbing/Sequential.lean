@@ -10,7 +10,7 @@ public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Basic.Finite.Sum
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.ExtendTapes
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
-public import Cslib.Computability.Machines.Turing.MultiTape.RunsWithin
+public import Cslib.Computability.Machines.Turing.MultiTape.Space.TransformsWithin
 
 /-!
 # Sequential composition of machines on shared tapes
@@ -130,7 +130,7 @@ theorem transformsWithin_seqAll_extendTapes {n j : ℕ} {tm : MultiTapeTM j Symb
     obtain rfl : D' = D :=
       Tapes.ext hin (funext fun l => (hD l nofun).1) (funext fun l => (hD l nofun).2) hout
     refine MultiTapeNTM.TransformsWithin.mono (.single ?_ hT hT) (by lia) fun _ => subset_rfl
-    simp only [MultiTapeNTM.Step, seqAll, ofTr, Tapes.cfg_state, exists_eq_left']
+    simp only [Set.mem_ofPred_eq, MultiTapeNTM.Step, seqAll, ofTr, Tapes.cfg_state, exists_eq_left']
     refine Cfg.ext ?_ ?_ ?_ ?_ ?_ <;> simp [Action.apply]
   | succ n ih =>
     -- the tapes when all groups but the last are done

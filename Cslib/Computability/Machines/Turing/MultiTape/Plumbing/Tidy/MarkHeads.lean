@@ -51,7 +51,8 @@ theorem transformsWithin_markHeads (s : Option Symbol) (c : Cfg k Symbol State i
     (markHeads k s).TransformsWithin (c.withHelpers helpers).tapes
       (c.withHelpers fun i => markCell s (helpers i) (c.workTapePos i)).tapes 1
       (Fin.append S S) := by
-  refine .single (step_iff.mpr ?_) (Fin.append_mem_append hS hS) (Fin.append_mem_append hS hS)
+  refine .single (mem_stepRel_iff.mpr ?_) (Fin.append_mem_append hS hS)
+    (Fin.append_mem_append hS hS)
   rw [show (c.withHelpers helpers).tapes.cfg (some (markHeads k s).q₀) =
     (c.withState (some ())).withHelpers helpers from rfl, step_of_state rfl, markHeads, tr_ofTr,
     Cfg.workTapeSymbols_withHelpers, Action.apply_withHelpers]
