@@ -8,7 +8,6 @@ module
 
 public import Mathlib.Data.Fintype.Inv
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
-public import Cslib.Computability.Machines.Turing.MultiTape.Space.TransformsWithin
 
 /-!
 # Extending a machine with additional work tapes
@@ -35,7 +34,7 @@ maps to a run path of the larger machine.
 
 ## Main results
 
-* `Turing.MultiTapeNTM.TransformsWithin.extendTapes`: a transformation of some of the tapes, run
+* `Turing.MultiTapeTM.TransformsWithin.extendTapes`: a transformation of some of the tapes, run
   inside the machine with extended tapes.
 * `Turing.MultiTapeTM.TransformsTapes.tapeEmb`: a one-tape specification, read on tape `i`.
 -/
@@ -43,6 +42,12 @@ maps to a run path of the larger machine.
 namespace Turing
 
 variable {k k' : ℕ} {Symbol State : Type*} {input : List Symbol}
+
+/-- The tapes selected by `e`. -/
+@[expose, simps -fullyApplied]
+public def Tapes.restrict (e : Fin k ↪ Fin k') (d : Tapes k' Symbol input) :
+    Tapes k Symbol input :=
+  ⟨d.inputPos, fun j => d.workTapes (e j), fun j => d.workTapePos (e j), d.output⟩
 
 namespace MultiTapeTM
 
@@ -153,29 +158,19 @@ agrees with the adapter defining `extendTapes`. -/
       refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> simp only [Action.apply, embed] <;>
         cases partialInv e l <;> simp
 
-end MultiTapeTM
-
-/-- The tapes selected by `e`. -/
-@[expose, simps -fullyApplied]
-public def Tapes.restrict (e : Fin k ↪ Fin k') (d : Tapes k' Symbol input) :
-    Tapes k Symbol input :=
-  ⟨d.inputPos, fun j => d.workTapes (e j), fun j => d.workTapePos (e j), d.output⟩
-
-open MultiTapeTM in
 /-- The tapes of `D` selected by `e`, embedded into tapes and heads that are those of `D` elsewhere,
 are `D`. -/
-public lemma MultiTapeTM.embed_restrict (e : Fin k ↪ Fin k') (D : Tapes k' Symbol input)
+public lemma embed_restrict (e : Fin k ↪ Fin k') (D : Tapes k' Symbol input)
     (q : Option State) {tapes : Fin k' → ℤ → Option Symbol} {heads : Fin k' → ℤ}
     (h : ∀ l ∉ Set.range e, D.workTapes l = tapes l ∧ D.workTapePos l = heads l) :
     embed e ((D.restrict e).cfg q) tapes heads = D.cfg q := by
   refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> by_cases hl : l ∈ Set.range e <;>
     first | simp [hl, h l hl] | (obtain ⟨j, rfl⟩ := hl; simp)
 
-open MultiTapeTM in
 /-- **A machine on some of the tapes.** If `tm` transforms the tapes of `D` selected by `e` into
 those of `D'`, and `D'` is `D` on the other tapes, then `tm.extendTapes e` transforms `D` into
 `D'`. -/
-public theorem MultiTapeNTM.TransformsWithin.extendTapes {tm : MultiTapeTM k Symbol State}
+public theorem TransformsWithin.extendTapes {tm : MultiTapeTM k Symbol State}
     (e : Fin k ↪ Fin k') {D D' : Tapes k' Symbol input} {t : ℕ} {T : Fin k' → Finset ℤ}
     (h : tm.TransformsWithin (D.restrict e) (D'.restrict e) t fun j => T (e j))
     (hD : ∀ l ∉ Set.range e, D'.workTapes l = D.workTapes l ∧ D'.workTapePos l = D.workTapePos l)
@@ -187,8 +182,6 @@ public theorem MultiTapeNTM.TransformsWithin.extendTapes {tm : MultiTapeTM k Sym
       fun hl => by simpa [hl] using hT l hl
   rwa [embedHom_apply, embedHom_apply, embed_restrict e D' _ hD,
     embed_restrict e D _ fun _ _ => ⟨rfl, rfl⟩] at h'
-
-namespace MultiTapeTM
 
 /-! ### Placing a one-tape machine on a single work tape -/
 
