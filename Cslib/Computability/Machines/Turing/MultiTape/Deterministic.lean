@@ -220,6 +220,15 @@ lemma step_of_state {cfg : Cfg k Symbol State input} {q : State} (h : cfg.state 
   apply step_iff.mp
   simp [MultiTapeNTM.Step, h]
 
+/-- A running configuration of `tm.adapt adapter` takes the adaptation of the action that `tm`
+selects on what `adapter` reads. -/
+lemma step_adapt {k' : ℕ} {adapter : MultiTapeNTM.Adapter k k' Symbol State State}
+    {cfg : Cfg k' Symbol State input} {q : State} (h : cfg.state = some q) :
+    (tm.adapt adapter).step cfg =
+      (adapter.action cfg.headSymbols (tm.tr q (adapter.read cfg.headSymbols).inputSymbol
+        (adapter.read cfg.headSymbols).workTapeSymbols)).apply cfg :=
+  (step_of_state h).trans (by rw [adapt, tr_ofTr]; rfl)
+
 /-- The input head after a live step. -/
 public lemma step_inputPos_of_state {cfg : Cfg k Symbol State input} {q : State}
     (h : cfg.state = some q) :
