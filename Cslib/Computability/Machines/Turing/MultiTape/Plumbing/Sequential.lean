@@ -1,12 +1,13 @@
 /-
 Copyright (c) 2026 Christian Reitwiessner and Samuel Schlesinger. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Christian Reitwiessner, Samuel Schlesinger
+Authors: Christian Reitwiessner, Samuel Schlesinger, Aviv Bar Natan
 -/
 
 module
 
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
+public import Cslib.Computability.Machines.Turing.MultiTape.Space.TransformsWithin
 
 /-!
 # Sequential composition of machines on shared tapes
@@ -24,6 +25,7 @@ second.
 ## Main results
 
 * `Turing.MultiTapeTM.seq`: the composed machine.
+* `Turing.MultiTapeTM.TransformsWithin.seq`: transformations of tapes compose, the times adding.
 * `Turing.MultiTapeTM.exists_runPath_seq`: run paths compose, and the composed path visits only
   cells that the two paths visit.
 * `Turing.MultiTapeTM.transformsTapes_seq`: transformations compose, bounds adding.
@@ -31,9 +33,11 @@ second.
 
 @[expose] public section
 
-namespace Turing.MultiTapeTM
+namespace Turing
 
 variable {k : ℕ} {Symbol State₀ State₁ : Type*} {input : List Symbol}
+
+namespace MultiTapeTM
 
 /-- The sequential composition of `tm₀` and `tm₁`: it behaves like `tm₀` until `tm₀` would halt,
 at which point it switches to the initial state of `tm₁` and behaves like `tm₁`. The switch is
@@ -43,6 +47,16 @@ noncomputable abbrev seq (tm₀ : MultiTapeTM k Symbol State₀) (tm₁ : MultiT
   combine tm₀ tm₁ (handOver tm₁.q₀) (Option.map .inr) (.inl tm₀.q₀)
 
 variable {tm₀ : MultiTapeTM k Symbol State₀} {tm₁ : MultiTapeTM k Symbol State₁}
+
+/-- **Sequential composition of transformations.** If `tm₀` transforms `d` into `d'` and `tm₁`
+transforms `d'` into `d''`, then `seq` transforms `d` into `d''`: it takes the running steps of
+`tm₀`, whose halted configuration becomes the start of `tm₁`, then the steps of `tm₁`. The times
+add. -/
+theorem TransformsWithin.seq {d d' d'' : Tapes k Symbol input} {t₀ t₁ : ℕ}
+    {S : Fin k → Finset ℤ} (h₀ : tm₀.TransformsWithin d d' t₀ S)
+    (h₁ : tm₁.TransformsWithin d' d'' t₁ S) : (tm₀.seq tm₁).TransformsWithin d d'' (t₀ + t₁) S :=
+  (h₀.mapRefl (combineLeftHom (handOver_some _)) fun _ h => h).trans
+    (h₁.map combineRightHom fun _ h => h)
 
 /-- **Sequential composition of runs.** A run path of `tm₀` to a halted configuration and a run path
 of `tm₁` started where `tm₀` halted combine into a run path of `seq`: the first path up to its first
@@ -55,18 +69,20 @@ theorem exists_runPath_seq {p₀ : tm₀.RunPath input} (h₀ : p₀.last.Halted
       p.space ≤ p₀.space + p₁.space ∧
       ∀ i, p.visitedByTapeHead i ⊆ p₀.visitedByTapeHead i ∪ p₁.visitedByTapeHead i := by
   -- `seq` takes the running steps of `tm₀`, then the steps of `tm₁`
-  obtain ⟨q₀, hh₀, hl₀, hlen₀, hmem₀⟩ := p₀.exists_running h₀
+  obtain ⟨q₀, hh₀, hl₀, hlen₀, hmem₀⟩ :=
+    (RelSeries.map p₀ (combineLeftHom (handOver_some _))).exists_of_id_union
   let p : (tm₀.seq tm₁).RunPath input :=
-    (q₀.map (combineLeftHom (handOver_some _))).smash (p₁.map combineRightHom)
+    q₀.smash (p₁.map combineRightHom)
     (by simp [hl₀, h₁, Cfg.mapState, Cfg.withState, show p₀.last.state = none from h₀])
   have hv : ∀ i, p.visitedByTapeHead i ⊆ p₀.visitedByTapeHead i ∪ p₁.visitedByTapeHead i := by
     intro i z hz
     obtain ⟨c, hc, rfl⟩ := p.mem_visitedByTapeHead.mp hz
-    rcases RelSeries.mem_or_mem_of_mem_smash hc with hc | hc <;>
-      obtain ⟨c', hc', rfl⟩ := RelSeries.exists_of_mem_map hc
-    · exact Finset.mem_union_left _ (p₀.mem_visitedByTapeHead.mpr ⟨c', hmem₀ c' hc', rfl⟩)
-    · exact Finset.mem_union_right _ (p₁.mem_visitedByTapeHead.mpr ⟨c', hc', rfl⟩)
-  exact ⟨p, by simp [p, hh₀], by simp [p], by simp [p]; lia,
+    rcases RelSeries.mem_or_mem_of_mem_smash hc with hc | hc
+    · obtain ⟨c', hc', rfl⟩ := RelSeries.exists_of_mem_map (hmem₀ _ hc)
+      exact Finset.mem_union_left _ (p₀.mem_visitedByTapeHead.mpr ⟨c', hc', rfl⟩)
+    obtain ⟨c', hc', rfl⟩ := RelSeries.exists_of_mem_map hc
+    exact Finset.mem_union_right _ (p₁.mem_visitedByTapeHead.mpr ⟨c', hc', rfl⟩)
+  exact ⟨p, by simp [p, hh₀], by simp [p], by simp [p] at hlen₀ ⊢; lia,
     (Finset.sum_le_sum fun i _ => (Finset.card_le_card (hv i)).trans
       (Finset.card_union_le _ _)).trans_eq Finset.sum_add_distrib, hv⟩
 
@@ -95,4 +111,6 @@ theorem transformsTapes_seq
     by simp [hl, hl₁], ht.trans (Nat.add_le_add ht₀ ht₁),
     hs.trans (Nat.add_le_add hs₀ hs₁)⟩
 
-end Turing.MultiTapeTM
+end MultiTapeTM
+
+end Turing
