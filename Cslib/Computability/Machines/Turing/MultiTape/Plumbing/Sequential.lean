@@ -55,8 +55,8 @@ add. -/
 theorem TransformsWithin.seq {d d' d'' : Tapes k Symbol input} {t₀ t₁ : ℕ}
     {S : Fin k → Finset ℤ} (h₀ : tm₀.TransformsWithin d d' t₀ S)
     (h₁ : tm₁.TransformsWithin d' d'' t₁ S) : (tm₀.seq tm₁).TransformsWithin d d'' (t₀ + t₁) S :=
-  (h₀.mapRefl (combineLeftHom (handOver_some _)) fun _ h => h).trans
-    (h₁.map combineRightHom fun _ h => h)
+  (h₀.mapRefl_inter (combineLeftHom (handOver_some _)) fun _ h => h).trans
+    (h₁.map_inter combineRightHom fun _ h => h)
 
 /-- **Sequential composition of runs.** A run path of `tm₀` to a halted configuration and a run path
 of `tm₁` started where `tm₀` halted combine into a run path of `seq`: the first path up to its first
