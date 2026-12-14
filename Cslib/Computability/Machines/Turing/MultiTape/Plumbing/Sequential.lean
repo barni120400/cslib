@@ -58,8 +58,8 @@ add. -/
 theorem TransformsWithin.seq {d d' d'' : Tapes k Symbol input} {t₀ t₁ : ℕ}
     {S : Fin k → Finset ℤ} (h₀ : tm₀.TransformsWithin d d' t₀ S)
     (h₁ : tm₁.TransformsWithin d' d'' t₁ S) : (tm₀.seq tm₁).TransformsWithin d d'' (t₀ + t₁) S :=
-  (h₀.mapRefl (combineLeftHom (handOver_some _)) fun _ h => h).trans
-    (h₁.map combineRightHom fun _ h => h)
+  (h₀.mapRefl_inter (combineLeftHom (handOver_some _)) fun _ h => h).trans
+    (h₁.map_inter combineRightHom fun _ h => h)
 
 /-- **Sequential composition of transformations.** If the postcondition of the first
 transformation implies the precondition of the second, the composed machine performs the two

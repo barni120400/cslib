@@ -47,16 +47,25 @@ namespace TransformsWithin
 
 variable {d d' : Tapes k Symbol input}
 
+/-- A transformation starts with its heads within its cells. -/
+lemma head_mem (h : tm.TransformsWithin d d' t S) : ∀ i, d.workTapePos i ∈ S i :=
+  (h.mem_of_ne fun e => by simpa using congrArg Cfg.state e).1
+
+/-- A transformation ends with its heads within its cells. -/
+lemma last_mem (h : tm.TransformsWithin d d' t S) : ∀ i, d'.workTapePos i ∈ S i :=
+  (h.mem_of_ne fun e => by simpa using congrArg Cfg.state e).2
+
 /-- The time bound and the cells of a transformation can be increased. -/
 lemma mono {S' : Fin k → Finset ℤ} (h : tm.TransformsWithin d d' t S) (ht : t ≤ t')
     (hS : ∀ i, S i ⊆ S' i) : tm.TransformsWithin d d' t' S' :=
-  SetRel.ReachesWithin.mono h ht fun _ hc i => hS i (hc i)
+  SetRel.ReachesWithin.mono h ht fun _ ⟨h, ha, hb⟩ =>
+    ⟨h, fun i => hS i (ha i), fun i => hS i (hb i)⟩
 
 /-- A machine never reads its output, so a transformation can start with a word already on it. -/
 lemma prependOutput (h : tm.TransformsWithin d d' t S) (pre : List Symbol) :
     tm.TransformsWithin ⟨d.inputPos, d.workTapes, d.workTapePos, pre ++ d.output⟩
       ⟨d'.inputPos, d'.workTapes, d'.workTapePos, pre ++ d'.output⟩ t S :=
-  SetRel.ReachesWithin.map (tm.prependOutputHom pre) h fun _ hd => hd
+  h.map_inter (tm.prependOutputHom pre) fun _ hd => hd
 
 end TransformsWithin
 
@@ -69,9 +78,13 @@ theorem computesInTimeAndSpace_iff_transformsWithin {output : List Symbol} {t s 
   rw [computesInTimeAndSpace_iff_exists_runPath]
   constructor
   · rintro ⟨p, hh, hl, rfl, ht, hs⟩
-    exact ⟨p.last.tapes, p.visitedByTapeHead, ⟨p, hh, Cfg.ext hl rfl rfl rfl rfl, ht,
-      fun c hc i => p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩⟩, rfl, hs⟩
-  · rintro ⟨d', S, ⟨(p : tm.RunPath input), hh, hl, ht, hS⟩, rfl, hs⟩
+    refine ⟨p.last.tapes, p.visitedByTapeHead, (SetRel.ReachesWithin.inter_prod_iff.mpr ?_).2,
+      rfl, hs⟩
+    exact ⟨p, hh, Cfg.ext hl rfl rfl rfl rfl, ht, fun c hc i =>
+      p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩⟩
+  · rintro ⟨d', S, h, rfl, hs⟩
+    obtain ⟨(p : tm.RunPath input), hh, hl, ht, hS⟩ :=
+      SetRel.ReachesWithin.inter_prod_iff.mp ⟨h.head_mem, h⟩
     exact ⟨p, hh, by rw [hl]; rfl, by rw [hl]; rfl, ht, (p.space_le_sum_card hS).trans hs⟩
 
 end MultiTapeTM

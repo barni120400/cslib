@@ -57,12 +57,12 @@ public theorem transformsWithin_forwardWork (inpos : Fin (input.length + 2)) (w 
   induction hn : w.length - p generalizing p with
   | zero =>
     obtain rfl : p = w.length := by lia
-    refine .single (mem_stepRel_iff.mpr ?_) (by simp) (by simp)
+    refine .single ⟨mem_stepRel_iff.mpr ?_, by simp, by simp⟩
     rw [step_of_state rfl]
     simp [forwardWork, Action.apply, Cfg.workTapeSymbols, Tapes.cfg]
   | succ n ih =>
     have hsym : tapeOfList w (p : ℤ) = some (w[p]'(by lia)) := List.getElem?_eq_getElem (by lia)
-    refine .head (mem_stepRel_iff.mpr ?_) (by simpa using hp) <|
+    refine .head ⟨mem_stepRel_iff.mpr ?_, by simpa using hp, by simp; lia⟩ <|
       (ih (p := p + 1) (by lia) (by lia)).mono le_rfl fun _ =>
         Finset.Icc_subset_Icc (by simp) le_rfl
     rw [step_of_state rfl]
