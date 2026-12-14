@@ -39,7 +39,7 @@ requires every path of at least `t` steps to end in a halted configuration.
 * `Step`: the one-step relation on configurations
 * `RunPath`: finite relation series of steps
 * `RunsWithin`: a run between two configurations through given configurations, as
-  `SetRel.ReachesWithin` of the step relation
+  `SetRel.ReachesWithin` of the step relation restricted to them
 * `ComputationPath`: a run path starting at the initial configuration
 * `Adapter`, `Follows`: a machine follows another when it performs each of its transitions,
   reading and acting through an adapter
@@ -151,7 +151,7 @@ variable {k' : ℕ} {State' : Type*} {input' : List Symbol} {ntm' : MultiTapeNTM
 /-- `ntm` runs from `c` to `c'` in at most `t` steps through configurations in `C`. -/
 abbrev RunsWithin (ntm : MultiTapeNTM k Symbol State) (c c' : Cfg k Symbol State input) (t : ℕ)
     (C : Set (Cfg k Symbol State input)) : Prop :=
-  (ntm.stepRel input).ReachesWithin c c' t C
+  (ntm.stepRel input ∩ C ×ˢ C).ReachesWithin c c' t
 
 end RunsWithin
 
