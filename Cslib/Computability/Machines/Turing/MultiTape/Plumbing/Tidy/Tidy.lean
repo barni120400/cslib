@@ -75,10 +75,10 @@ theorem ComputesInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k 
   refine ⟨Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1))
     fun i => Finset.Icc (l i - 1) (r i + 1), ?_,
     ((((transformsWithin_track tm mark origin hhead hhalt).mono le_rfl ?_).seq h₂).seq
-      (transformsWithin_rewindInput _ h₂.last_mem)).mono ?_ fun _ => subset_rfl⟩
+      (transformsWithin_rewindInput _ h₂.last_mem)).mono ?_ le_rfl⟩
   · simp only [Fin.sum_univ_add, Fin.append_left, Fin.append_right]
     lia
-  · simpa [Fin.forall_fin_add] using hS
+  · simpa [Pi.le_def, Fin.forall_fin_add] using hS
   · lia
 
 /-- If `tm` computes a function in time `t` and space `s`, then `tidy tm mark origin` computes it

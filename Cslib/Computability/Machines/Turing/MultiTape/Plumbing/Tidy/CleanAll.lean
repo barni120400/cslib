@@ -80,7 +80,7 @@ theorem transformsWithin_cleanAll (hmo : mark ≠ origin) {tm : MultiTapeTM k Sy
     hV i ▸ p.mem_visitedByTapeHead.mpr ⟨_, p.last_mem, rfl⟩
   refine (transformsWithin_seqAll_extendTapes pairEmb pairEmb_injective
     (fun i => 3 * (p.visitedByTapeHead i).card + 6) (fun i => ?_) (by rfl) (by rfl)
-    (fun j hj => ((exists_mem_range_pairEmb j).elim hj).elim) ?_).mono ?_ fun _ => subset_rfl
+    (fun j hj => ((exists_mem_range_pairEmb j).elim hj).elim) ?_).mono ?_ le_rfl
   · have h0 : 0 ∈ p.visitedByTapeHead i :=
       p.mem_visitedByTapeHead.mpr ⟨_, p.head_mem, by rw [hhead]; rfl⟩
     have htape (z : ℤ) (hz : p.last.workTapes i z ≠ none) : z ∈ p.visitedByTapeHead i :=

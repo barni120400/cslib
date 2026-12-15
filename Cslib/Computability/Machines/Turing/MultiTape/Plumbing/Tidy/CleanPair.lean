@@ -103,7 +103,7 @@ theorem transformsWithin_cleanPair (hmo : mark ≠ origin) (h0 : 0 ∈ Finset.Ic
     (transformsWithin_walkOver (y := 0) 1 false (1 - l).toNat ?_ ?_ ?_ ?_)).seq
     (transformsWithin_markHeads_pair none ?_)
   · rw [markCell_none_markedTape_empty] at h
-    exact h.mono (by rw [Int.card_Icc]; lia) fun _ => subset_rfl
+    exact h.mono (by rw [Int.card_Icc]; lia) le_rfl
   all_goals grind [isSome_markedTape, SignType.coe_one, SignType.coe_neg_one]
 
 end Turing.MultiTapeTM

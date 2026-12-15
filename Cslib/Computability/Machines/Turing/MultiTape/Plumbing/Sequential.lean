@@ -124,7 +124,7 @@ theorem transformsWithin_seqAll_extendTapes {n j : ℕ} {tm : MultiTapeTM j Symb
   | zero =>
     obtain rfl : D' = D :=
       Tapes.ext hin (funext fun l => (hD l nofun).1) (funext fun l => (hD l nofun).2) hout
-    refine TransformsWithin.mono (.single ?_ hT hT) (by lia) fun _ => subset_rfl
+    refine TransformsWithin.mono (.single ?_ hT hT) (by lia) le_rfl
     simp only [Set.mem_ofPred_eq, MultiTapeNTM.Step, seqAll, ofTr, Tapes.cfg_state, exists_eq_left']
     refine Cfg.ext ?_ ?_ ?_ ?_ ?_ <;> simp [Action.apply]
   | succ n ih =>
@@ -153,7 +153,7 @@ theorem transformsWithin_seqAll_extendTapes {n j : ℕ} {tm : MultiTapeTM j Symb
         exact h (Fin.last n))
       (fun l hl => ⟨(ite_eq_right hl).symm, (ite_eq_right hl).symm⟩)
       fun l _ => h₀.last_mem l
-    exact (h₀.seq h₁).mono (by rw [Fin.sum_univ_castSucc]; lia) fun _ => subset_rfl
+    exact (h₀.seq h₁).mono (by rw [Fin.sum_univ_castSucc]; lia) le_rfl
 
 end SeqAll
 

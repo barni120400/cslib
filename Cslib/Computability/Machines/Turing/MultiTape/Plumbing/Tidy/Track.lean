@@ -106,7 +106,7 @@ private theorem runsWithin_withHelpers (p : tm.RunPath input) {S : Fin k → Fin
     (hS : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ S i) :
     ∃ helpers, (tm.withHelpers mark).RunsWithin
         (p.head.withHelpers fun _ => markedTape mark origin ∅) (p.last.withHelpers helpers)
-        p.length {c | ∀ i, c.workTapePos i ∈ Fin.append S S i} ∧
+        p.length (Fin.append S S) ∧
       ∀ i, markCell (some mark) (helpers i) (p.last.workTapePos i) =
         markedTape mark origin (p.visitedByTapeHead i) := by
   induction p using RelSeries.inductionOn' with
@@ -155,6 +155,6 @@ theorem transformsWithin_track (tm : MultiTapeTM k Symbol State) (mark origin : 
   rw [initCfg, Cfg.init_withHelpers] at h₀
   have h₂ := transformsWithin_markHeads (some mark) p.last helpers (hS _ p.last_mem)
   simp only [hhelpers] at h₂
-  exact ((h₀.seq hrun).seq h₂).mono (by lia) fun _ => subset_rfl
+  exact ((h₀.seq hrun).seq h₂).mono (by lia) le_rfl
 
 end Turing.MultiTapeTM
