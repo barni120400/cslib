@@ -11,6 +11,8 @@ public import Mathlib.Basic.Finite.Sum
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.ExtendTapes
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
 
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+
 /-!
 # Sequential composition of machines on shared tapes
 
@@ -26,12 +28,13 @@ the first machine halts on `Tapes.words`, which are exactly starting tapes for t
 ## Main results
 
 * `Turing.MultiTapeTM.seq`: the composed machine.
-* `Turing.MultiTapeTM.TransformsWithin.seq`: transformations of tapes compose, the times adding.
-* `Turing.MultiTapeTM.transformsTapes_seq`: the same for `TransformsTapes`, the postcondition of
-  the first implying the precondition of the second.
+* `Turing.MultiTapeTM.TransformsWithinCells.seq`: transformations of tapes compose, and their
+  times add up.
+* `Turing.MultiTapeTM.transformsTapes_seq`: the same for `TransformsTapes`, when the postcondition
+  of the first machine implies the precondition of the second.
 * `Turing.MultiTapeTM.seqAll`: a family of machines run one after the other, and
-  `Turing.MultiTapeTM.transformsWithin_seqAll_extendTapes`: the transformation of one machine placed
-  on each of several disjoint groups of tapes in turn.
+  `Turing.MultiTapeTM.transformsWithinCells_seqAll_extendTapes`: the transformation of one machine
+  placed on each of several disjoint groups of tapes in turn.
 -/
 
 @[expose] public section
@@ -51,13 +54,13 @@ noncomputable abbrev seq (tm₀ : MultiTapeTM k Symbol State₀) (tm₁ : MultiT
 
 variable {tm₀ : MultiTapeTM k Symbol State₀} {tm₁ : MultiTapeTM k Symbol State₁}
 
-/-- **Sequential composition of transformations.** If `tm₀` transforms `d` into `d'` and `tm₁`
-transforms `d'` into `d''`, then `seq` transforms `d` into `d''`: it takes the running steps of
-`tm₀`, whose halted configuration becomes the start of `tm₁`, then the steps of `tm₁`. The times
-add. -/
-theorem TransformsWithin.seq {d d' d'' : Tapes k Symbol input} {t₀ t₁ : ℕ}
-    {S : Fin k → Finset ℤ} (h₀ : tm₀.TransformsWithin d d' t₀ S)
-    (h₁ : tm₁.TransformsWithin d' d'' t₁ S) : (tm₀.seq tm₁).TransformsWithin d d'' (t₀ + t₁) S :=
+/-- **Sequential composition of runs.** If `tm₀` transforms `d` into `d'` and `tm₁` transforms
+`d'` into `d''`, both within `cells`, then `seq tm₀ tm₁` transforms `d` into `d''` within `cells`,
+with the time bounds adding. -/
+theorem TransformsWithinCells.seq {d d' d'' : Tapes k Symbol input} {t₀ t₁ : ℕ}
+    {cells : Fin k → Finset ℤ} (h₀ : tm₀.TransformsWithinCells d d' t₀ cells)
+    (h₁ : tm₁.TransformsWithinCells d' d'' t₁ cells) :
+    (tm₀.seq tm₁).TransformsWithinCells d d'' (t₀ + t₁) cells :=
   (h₀.mapRefl (combineLeftHom (handOver_some _)) fun _ h => h).trans
     (h₁.map combineRightHom fun _ h => h)
 
@@ -69,13 +72,13 @@ theorem transformsTapes_seq
     {P₀ P₁ : (input : List Symbol) → (Fin k → List Symbol) → Prop}
     {Q₀ Q₁ : (input : List Symbol) → (Fin k → List Symbol) → (Fin k → List Symbol) →
       List Symbol → Prop}
-    {t₀ t₁ : ℕ} {S : Fin k → Finset ℤ}
-    (h₀ : TransformsTapes tm₀ P₀ Q₀ t₀ S) (h₁ : TransformsTapes tm₁ P₁ Q₁ t₁ S)
+    {t₀ t₁ : ℕ} {cells : Fin k → Finset ℤ}
+    (h₀ : TransformsTapes tm₀ P₀ Q₀ t₀ cells) (h₁ : TransformsTapes tm₁ P₁ Q₁ t₁ cells)
     (hmid : ∀ input ws ws' e, P₀ input ws → Q₀ input ws ws' e → P₁ input ws') :
     TransformsTapes (tm₀.seq tm₁) P₀
       (fun input ws ws'' e => ∃ ws' e₀ e₁, Q₀ input ws ws' e₀ ∧ Q₁ input ws' ws'' e₁ ∧
         e = e₀ ++ e₁)
-      (t₀ + t₁) S := by
+      (t₀ + t₁) cells := by
   intro input ws out hP₀
   obtain ⟨ws', e₀, hQ₀, r₀⟩ := h₀ input ws out hP₀
   obtain ⟨ws'', e₁, hQ₁, r₁⟩ := h₁ input ws' (out ++ e₀) (hmid input ws ws' e₀ hP₀ hQ₀)
@@ -111,20 +114,21 @@ open scoped Classical in
 /-- **A machine on each of several disjoint groups of tapes in turn.** If `tm` transforms each
 group of tapes of `D` into that group of `D'`, and `D'` is `D` on the remaining tapes, then the
 machines `tm.extendTapes (e i)` run in turn transform `D` into `D'`. The times add. -/
-theorem transformsWithin_seqAll_extendTapes {n j : ℕ} {tm : MultiTapeTM j Symbol State}
+theorem transformsWithinCells_seqAll_extendTapes {n j : ℕ} {tm : MultiTapeTM j Symbol State}
     (e : Fin n → Fin j ↪ Fin k) (he : ∀ i i' a b, e i a = e i' b → i = i')
-    {D D' : Tapes k Symbol input} {T : Fin k → Finset ℤ} (t : Fin n → ℕ)
-    (h : ∀ i, tm.TransformsWithin (D.restrict (e i)) (D'.restrict (e i)) (t i) fun a => T (e i a))
+    {D D' : Tapes k Symbol input} {cells : Fin k → Finset ℤ} (t : Fin n → ℕ)
+    (h : ∀ i, tm.TransformsWithinCells (D.restrict (e i)) (D'.restrict (e i)) (t i)
+      fun a => cells (e i a))
     (hin : D'.inputPos = D.inputPos) (hout : D'.output = D.output)
     (hD : ∀ l, (∀ i, l ∉ Set.range (e i)) →
       D'.workTapes l = D.workTapes l ∧ D'.workTapePos l = D.workTapePos l)
-    (hT : ∀ l, D.workTapePos l ∈ T l) :
-    (seqAll n fun i => tm.extendTapes (e i)).TransformsWithin D D' (∑ i, t i + 1) T := by
+    (hcells : ∀ l, D.workTapePos l ∈ cells l) :
+    (seqAll n fun i => tm.extendTapes (e i)).TransformsWithinCells D D' (∑ i, t i + 1) cells := by
   induction n generalizing D' with
   | zero =>
     obtain rfl : D' = D :=
       Tapes.ext hin (funext fun l => (hD l nofun).1) (funext fun l => (hD l nofun).2) hout
-    refine TransformsWithin.mono (.single ?_ hT hT) (by lia) fun _ => subset_rfl
+    refine TransformsWithinCells.mono (.single ?_ hcells hcells) (by lia) le_rfl
     simp only [Set.mem_ofPred_eq, MultiTapeNTM.Step, seqAll, ofTr, Tapes.cfg_state, exists_eq_left']
     refine Cfg.ext ?_ ?_ ?_ ?_ ?_ <;> simp [Action.apply]
   | succ n ih =>
@@ -145,15 +149,15 @@ theorem transformsWithin_seqAll_extendTapes {n j : ℕ} {tm : MultiTapeTM j Symb
         by_cases hl' : l ∈ Set.range (e (Fin.last n))
         · simp [M, hl']
         · simpa [M, hl'] using hD l (Fin.lastCases hl' hl)
-    have h₁ := TransformsWithin.extendTapes (e (Fin.last n)) (D := M) (D' := D')
-      (T := T)
+    have h₁ := TransformsWithinCells.extendTapes (e (Fin.last n)) (D := M) (D' := D')
+      (cells := cells)
       (by
         rw [show M.restrict (e (Fin.last n)) = D.restrict (e (Fin.last n)) from Tapes.ext rfl
           (funext fun a => ite_eq_left ⟨a, rfl⟩) (funext fun a => ite_eq_left ⟨a, rfl⟩) rfl]
         exact h (Fin.last n))
       (fun l hl => ⟨(ite_eq_right hl).symm, (ite_eq_right hl).symm⟩)
       fun l _ => h₀.last_mem l
-    exact (h₀.seq h₁).mono (by rw [Fin.sum_univ_castSucc]; lia) fun _ => subset_rfl
+    exact (h₀.seq h₁).mono (by rw [Fin.sum_univ_castSucc]; lia) le_rfl
 
 end SeqAll
 

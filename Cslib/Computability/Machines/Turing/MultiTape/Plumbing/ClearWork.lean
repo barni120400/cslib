@@ -6,11 +6,11 @@ Authors: Christian Reitwiessner
 
 module
 
-public import Mathlib.Algebra.BigOperators.Fin
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.ExtendTapes
-public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.ForwardWork
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.RewindWork
-public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Sequential
+
+import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.ForwardWork
+import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Sequential
 
 /-!
 # A machine that clears a work tape
@@ -47,7 +47,7 @@ public noncomputable def clearWork (Symbol : Type*) :
   (forwardWork Symbol).seq (rewindWork Symbol (some none))
 
 /-- **The machine that clears its work tape** replaces the word on it by the empty word, in at most
-`3 * (w.length + 1)` steps and with its head within the cells `-1, …, w.length`. -/
+`3 * (w.length + 1)` steps and with its head within `[-1, w.length]`. -/
 public theorem transformsTapes_clearWork (w : List Symbol) :
     TransformsTapes (clearWork Symbol) (fun _ ws => ws 0 = w)
       (fun _ _ ws' emitted => ws' = (fun _ => []) ∧ emitted = [])
@@ -57,21 +57,21 @@ public theorem transformsTapes_clearWork (w : List Symbol) :
   -- the forward pass takes `w.length + 1` steps, the erasing rewind `w.length + 2`
   exact ⟨fun _ => [], [], ⟨rfl, rfl⟩, by
     simpa [clearWork, Tapes.words] using
-      (((transformsWithin_forwardWork (input := input) 1 w out (Nat.zero_le _)).mono le_rfl
+      (((transformsWithinCells_forwardWork (input := input) 1 w out (Nat.zero_le _)).mono le_rfl
         fun _ => Finset.Icc_subset_Icc_left (by simp)).seq
-          (transformsWithin_rewindWork (some none) 1 out le_rfl (t' := fun _ => none)
-            fun z => by grind [tapeOfList_eq_none_iff])).mono (by lia) fun _ => subset_rfl⟩
+          (transformsWithinCells_rewindWork (some none) 1 out le_rfl (t' := fun _ => none)
+            fun z => by grind [tapeOfList_eq_none_iff])).mono (by lia) le_rfl⟩
 
 /-! ### Clearing one of several work tapes -/
 
 /-- **The machine that clears a work tape**, placed on tape `i` of a `k`-tape machine, replaces the
 word on that tape by the empty word and leaves every other tape unchanged, in at most
-`3 * (w.length + 1)` steps, with the head of tape `i` within the cells `-1, …, w.length`. -/
+`3 * (w.length + 1)` steps, with the head of tape `i` within `[-1, w.length]`. -/
 public theorem transformsTapes_clearWork_tapeEmb (i : Fin k) (w : List Symbol) :
     TransformsTapes ((clearWork Symbol).extendTapes (tapeEmb i)) (fun _ ws => ws i = w)
       (fun _ ws ws' emitted => ws' = Function.update ws i [] ∧ emitted = [])
       (3 * (w.length + 1)) (Function.update (fun _ => {0}) i (.Icc (-1) w.length)) :=
   ((transformsTapes_clearWork (Symbol := Symbol) w).tapeEmb i).imp (fun _ _ h => h)
-    (fun _ ws ws' _ _ ⟨v, ⟨hv, he⟩, hws'⟩ => ⟨by rw [hws', hv], he⟩) le_rfl fun _ => subset_rfl
+    (fun _ ws ws' _ _ ⟨v, ⟨hv, he⟩, hws'⟩ => ⟨by rw [hws', hv], he⟩) le_rfl le_rfl
 
 end Turing.MultiTapeTM

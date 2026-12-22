@@ -35,8 +35,8 @@ It is the sequential composition of three machines:
 
 * `Turing.MultiTapeTM.step_withHelpers`: a step of `tm.withHelpers mark` is a step of `tm` that
   marks the helper cells under the heads.
-* `Turing.MultiTapeTM.transformsWithin_track`: `track tm mark origin` follows a halting run path of
-  `tm`, and its helper tapes end up marking exactly the cells the path visits.
+* `Turing.MultiTapeTM.transformsWithinCells_track`: `track tm mark origin` follows a halting run
+  path of `tm`, and its helper tapes end up marking exactly the cells the path visits.
 -/
 
 @[expose] public section
@@ -102,19 +102,19 @@ variable {tm : MultiTapeTM k Symbol State} {mark origin : Symbol}
 /-- `tm.withHelpers mark`, started on helper tapes that hold only `origin`, follows a run path of
 `tm` step by step. Marking the cells under the heads then gives helper tapes that mark the cells
 the path visits. -/
-private theorem runsWithin_withHelpers (p : tm.RunPath input) {S : Fin k → Finset ℤ}
-    (hS : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ S i) :
-    ∃ helpers, (tm.withHelpers mark).RunsWithin
+private theorem runsWithinCells_withHelpers (p : tm.RunPath input) {cells : Fin k → Finset ℤ}
+    (hcells : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ cells i) :
+    ∃ helpers, (tm.withHelpers mark).RunsWithinCells
         (p.head.withHelpers fun _ => markedTape mark origin ∅) (p.last.withHelpers helpers)
-        p.length {c | ∀ i, c.workTapePos i ∈ Fin.append S S i} ∧
+        p.length (Fin.append cells cells) ∧
       ∀ i, markCell (some mark) (helpers i) (p.last.workTapePos i) =
         markedTape mark origin (p.visitedByTapeHead i) := by
   induction p using RelSeries.inductionOn' with
   | singleton c =>
-    have hc := hS c ⟨0, rfl⟩
+    have hc := hcells c ⟨0, rfl⟩
     exact ⟨_, .refl (Fin.append_mem_append hc hc), fun i => by simp [markCell_markedTape]⟩
   | snoc p c hc ih =>
-    obtain ⟨helpers, hrun, hhelpers⟩ := ih fun d hd => hS d (RelSeries.mem_snoc.mpr (.inl hd))
+    obtain ⟨helpers, hrun, hhelpers⟩ := ih fun d hd => hcells d (RelSeries.mem_snoc.mpr (.inl hd))
     rcases p.last.state.eq_none_or_eq_some with hq | ⟨q, hq⟩
     · -- a halted configuration does not move, and neither does `tm.withHelpers mark`
       obtain rfl : c = p.last := (MultiTapeNTM.step_of_halt hq).mp hc
@@ -125,7 +125,7 @@ private theorem runsWithin_withHelpers (p : tm.RunPath input) {S : Fin k → Fin
       obtain rfl : tm.step p.last = c := step_iff.mp hc
       refine ⟨fun i => markCell (some mark) (helpers i) (p.last.workTapePos i), ?_, fun i => by
         simp [RunPath.visitedByTapeHead_snoc, hhelpers, markCell_markedTape]⟩
-      have hc := hS _ (RelSeries.mem_snoc.mpr (.inr rfl))
+      have hc := hcells _ (RelSeries.mem_snoc.mpr (.inr rfl))
       rw [RelSeries.head_snoc, RelSeries.last_snoc]
       exact hrun.trans (.single (mem_stepRel_iff.mpr (step_withHelpers tm mark hq helpers))
         hrun.last_mem (Fin.append_mem_append hc hc))
@@ -140,21 +140,22 @@ noncomputable def track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol)
 configuration, taking two more steps and staying within the cells of the path. It halts on the
 tapes the path ends on, with helper tape `i` marking exactly the cells that the head of work tape
 `i` visits on the path. -/
-theorem transformsWithin_track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol)
+theorem transformsWithinCells_track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol)
     {p : tm.RunPath input} (hhead : p.head = tm.initCfg input) (hlast : p.last.Halted) :
-    (track tm mark origin).TransformsWithin (.init (k + k) input)
+    (track tm mark origin).TransformsWithinCells (.init (k + k) input)
       (p.last.withHelpers fun i => markedTape mark origin (p.visitedByTapeHead i)).tapes
       (p.length + 2) (Fin.append p.visitedByTapeHead p.visitedByTapeHead) := by
-  have hS : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ p.visitedByTapeHead i := fun c hc i =>
+  have hcells : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ p.visitedByTapeHead i := fun c hc i =>
     p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩
-  obtain ⟨helpers, hrun, hhelpers⟩ := runsWithin_withHelpers (mark := mark) (origin := origin) p hS
+  obtain ⟨helpers, hrun, hhelpers⟩ :=
+    runsWithinCells_withHelpers (mark := mark) (origin := origin) p hcells
   rw [hhead, ← markCell_origin, show p.last.withHelpers helpers =
     (p.last.withHelpers helpers).tapes.cfg none from Cfg.ext hlast rfl rfl rfl rfl] at hrun
-  have h₀ := transformsWithin_markHeads (some origin) (tm.initCfg input) (fun _ _ => none)
-    (hhead ▸ hS _ p.head_mem : ∀ i, (tm.initCfg input).workTapePos i ∈ _)
+  have h₀ := transformsWithinCells_markHeads (some origin) (tm.initCfg input) (fun _ _ => none)
+    (hhead ▸ hcells _ p.head_mem : ∀ i, (tm.initCfg input).workTapePos i ∈ _)
   rw [initCfg, Cfg.init_withHelpers] at h₀
-  have h₂ := transformsWithin_markHeads (some mark) p.last helpers (hS _ p.last_mem)
+  have h₂ := transformsWithinCells_markHeads (some mark) p.last helpers (hcells _ p.last_mem)
   simp only [hhelpers] at h₂
-  exact ((h₀.seq hrun).seq h₂).mono (by lia) fun _ => subset_rfl
+  exact ((h₀.seq hrun).seq h₂).mono (by lia) le_rfl
 
 end Turing.MultiTapeTM
