@@ -11,8 +11,6 @@ public import Mathlib.Basic.Finite.Sum
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.ExtendTapes
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
 
-import Mathlib.Algebra.Order.BigOperators.Group.Finset
-
 /-!
 # Sequential composition of machines on shared tapes
 
