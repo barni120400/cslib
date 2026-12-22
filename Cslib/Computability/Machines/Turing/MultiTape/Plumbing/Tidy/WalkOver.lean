@@ -26,7 +26,7 @@ marked while the others are cleaned.
 * `Turing.MultiTapeTM.walkOver`: the machine.
 * `Turing.MultiTapeTM.WalkOver.step_move` and `Turing.MultiTapeTM.WalkOver.step_stop`: its step
   on a cell it walks over, and on the cell it halts on.
-* `Turing.MultiTapeTM.transformsWithin_walkOver`: its run from cell `x` over `n` cells when it
+* `Turing.MultiTapeTM.transformsWithinCells_walkOver`: its run from cell `x` over `n` cells when it
   does not erase.
 -/
 
@@ -79,23 +79,23 @@ open WalkOver
 /-- **The run of `walkOver`.** If the `n` cells from cell `x` in direction `d` are walked over and
 the next cell `y` is not, the machine started on cell `x` halts on cell `y` after `n + 1` steps.
 Without erasing, it leaves the tapes as they are. -/
-theorem transformsWithin_walkOver (d : SignType) (marked : Bool) (n : ℕ) {S : Finset ℤ}
+theorem transformsWithinCells_walkOver (d : SignType) (marked : Bool) (n : ℕ) {cells : Finset ℤ}
     (hy : y = x + d * n) (hwalk : ∀ j < n, (helper (x + d * j)).isSome = marked)
-    (hstop : (helper y).isSome ≠ marked) (hS : ∀ j ≤ n, x + d * j ∈ S) :
-    (walkOver d marked).TransformsWithin (.pair ip tape helper x out)
-      (.pair ip tape helper y out) (n + 1) fun _ => S := by
+    (hstop : (helper y).isSome ≠ marked) (hcells : ∀ j ≤ n, x + d * j ∈ cells) :
+    (walkOver d marked).TransformsWithinCells (.pair ip tape helper x out)
+      (.pair ip tape helper y out) (n + 1) fun _ => cells := by
   induction n generalizing x with
   | zero =>
     obtain rfl : x = y := by simpa using hy.symm
-    exact .single (mem_stepRel_iff.mpr (step_stop hstop)) (by simpa using hS 0 le_rfl)
-      (by simpa using hS 0 le_rfl)
+    exact .single (mem_stepRel_iff.mpr (step_stop hstop)) (by simpa using hcells 0 le_rfl)
+      (by simpa using hcells 0 le_rfl)
   | succ n ih =>
     have hj (j : ℕ) : x + d * ((j + 1 : ℕ) : ℤ) = x + d + d * j := by
       push_cast
       grind
     exact .head (mem_stepRel_iff.mpr (step_move (by simpa using hwalk 0 (by lia))))
-        (by simpa using hS 0 (by lia))
+        (by simpa using hcells 0 (by lia))
       (ih (x := x + d) (by rw [hy, hj]) (fun j hj' => hj j ▸ hwalk (j + 1) (by lia))
-        fun j hj' => hj j ▸ hS (j + 1) (by lia))
+        fun j hj' => hj j ▸ hcells (j + 1) (by lia))
 
 end Turing.MultiTapeTM

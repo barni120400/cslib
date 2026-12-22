@@ -6,11 +6,9 @@ Authors: Christian Reitwiessner, Samuel Schlesinger, Aviv Bar Natan
 
 module
 
-public import Mathlib.Algebra.Order.Group.Abs
-public import Mathlib.Algebra.Order.Group.Int
-public import Mathlib.Algebra.Order.BigOperators.Group.Finset
-public import Mathlib.Basic.Sign.Defs
 public import Cslib.Computability.Machines.Turing.MultiTape.Space.Basic
+
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-!
 # Deterministic Multi-Tape Turing Machines
@@ -170,8 +168,8 @@ lemma follows_combine_right : (combine tm₀ tm₁ next₀ next₁ q₀).Follows
   fun _ _ _ h => tr_iff.mp h ▸ rfl
 
 /-- If `next₀` keeps the live states of `tm₀` in `tm₀`, the combined machine mirrors the running
-steps of `tm₀`, its states relabeled along `next₀`. The step of a halted configuration to itself is
-mapped to a point. -/
+steps of `tm₀`, its states relabeled along `next₀`. The target is `SetRel.id ∪ stepRel` because a
+halted configuration of `tm₀` may become a running configuration of the combined machine. -/
 @[simps! apply]
 noncomputable def combineLeftHom {input : List Symbol} (h : ∀ q, next₀ (some q) = some (.inl q)) :
     (tm₀.stepRel input).Hom (SetRel.id ∪ (combine tm₀ tm₁ next₀ next₁ q₀).stepRel input) :=
@@ -210,7 +208,7 @@ lemma step_iff {c c' : Cfg k Symbol State input} : tm.Step c c' ↔ tm.step c = 
   unfold step
   exact (ExistsUnique.choose_eq_iff _).symm
 
-/-- The step relation relates `c` to `c'` exactly when `step c = c'`. -/
+/-- `stepRel` relates `c` to `c'` exactly when `step c = c'`. -/
 lemma mem_stepRel_iff {c c' : Cfg k Symbol State input} :
     (c, c') ∈ tm.stepRel input ↔ tm.step c = c' :=
   step_iff
@@ -398,6 +396,12 @@ def ComputesInTimeAndSpace (tm : MultiTapeTM k Symbol State)
     (input output : List Symbol) (t s : ℕ) : Prop :=
   tm.Computes input output ∧ tm.RunsInTime input t ∧ tm.RunsInSpace input s
 
+/-- The time and space bounds of a computation can be weakened independently. -/
+theorem ComputesInTimeAndSpace.mono {output : List Symbol} {t s t' s' : ℕ}
+    (h : tm.ComputesInTimeAndSpace input output t s) (ht : t ≤ t') (hs : s ≤ s') :
+    tm.ComputesInTimeAndSpace input output t' s' :=
+  ⟨h.1, h.2.1.mono ht, h.2.2.mono hs⟩
+
 /-- A deterministic computation satisfies time and space bounds exactly when it has a halted
 run path with those bounds and the required output. -/
 theorem computesInTimeAndSpace_iff_exists_runPath {output : List Symbol} {t s : ℕ} :
@@ -438,7 +442,7 @@ theorem ComputesFunInTimeAndSpace.mono {α β : Type*}
     (h : tm.ComputesFunInTimeAndSpace encIn encOut f t s)
     (ht : ∀ a, t a ≤ t' a) (hs : ∀ a, s a ≤ s' a) :
     tm.ComputesFunInTimeAndSpace encIn encOut f t' s' :=
-  fun a ↦ ⟨(h a).1, (h a).2.1.mono (ht a), (h a).2.2.mono (hs a)⟩
+  fun a => (h a).mono (ht a) (hs a)
 
 /-- Computability by a deterministic machine with a binary tape alphabet and finitely many states,
 within the supplied input-indexed bounds. -/

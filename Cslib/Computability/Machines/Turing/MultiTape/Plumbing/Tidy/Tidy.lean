@@ -9,6 +9,8 @@ module
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.RewindInput
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.CleanAll
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.Defs
+import Cslib.Computability.Machines.Turing.MultiTape.TapeLemmas
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-!
 # Every computation can be made tidy
@@ -61,7 +63,7 @@ theorem ComputesInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k 
   obtain ⟨p, hhead, hhalt, rfl, ht, hs⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h
   -- the cells each head visits form an interval; the cleanup uses one more cell on each side
   choose l r hV using p.exists_visitedByTapeHead_eq_Icc
-  have hS (i : Fin k) : p.visitedByTapeHead i ⊆ Finset.Icc (l i - 1) (r i + 1) :=
+  have hcells (i : Fin k) : p.visitedByTapeHead i ⊆ Finset.Icc (l i - 1) (r i + 1) :=
     hV i ▸ Finset.Icc_subset_Icc (by lia) (by lia)
   have hsum : ∑ i, (Finset.Icc (l i - 1) (r i + 1)).card ≤ p.space + 2 * k := by
     refine (Finset.sum_le_sum fun i _ => ?_ : _ ≤ ∑ i, (p.spaceUsedByTape i + 2)).trans_eq
@@ -70,15 +72,15 @@ theorem ComputesInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k 
     lia
   have hin : (p.last.inputPos : ℕ) ≤ 1 + p.length := by
     simpa [hhead, add_comm] using inputPos_last_runPath_le p
-  have h₂ := transformsWithin_cleanAll hmo hhead l r hV
+  have h₂ := transformsWithinCells_cleanAll hmo hhead l r hV
   -- `track`, then `cleanAll`, then the input head is rewound
   refine ⟨Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1))
     fun i => Finset.Icc (l i - 1) (r i + 1), ?_,
-    ((((transformsWithin_track tm mark origin hhead hhalt).mono le_rfl ?_).seq h₂).seq
-      (transformsWithin_rewindInput _ h₂.last_mem)).mono ?_ fun _ => subset_rfl⟩
+    ((((transformsWithinCells_track tm mark origin hhead hhalt).mono le_rfl ?_).seq h₂).seq
+      (transformsWithinCells_rewindInput _ h₂.last_mem)).mono ?_ le_rfl⟩
   · simp only [Fin.sum_univ_add, Fin.append_left, Fin.append_right]
     lia
-  · simpa [Fin.forall_fin_add] using hS
+  · simpa [Pi.le_def, Fin.forall_fin_add] using hcells
   · lia
 
 /-- If `tm` computes a function in time `t` and space `s`, then `tidy tm mark origin` computes it
