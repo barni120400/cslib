@@ -8,6 +8,8 @@ module
 
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
 
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+
 /-!
 # Sequential composition of machines on shared tapes
 
@@ -23,9 +25,10 @@ the first machine halts on `Tapes.words`, which are exactly starting tapes for t
 ## Main results
 
 * `Turing.MultiTapeTM.seq`: the composed machine.
-* `Turing.MultiTapeTM.TransformsWithin.seq`: transformations of tapes compose, the times adding.
-* `Turing.MultiTapeTM.transformsTapes_seq`: the same for `TransformsTapes`, the postcondition of
-  the first implying the precondition of the second.
+* `Turing.MultiTapeTM.TransformsWithinCells.seq`: transformations of tapes compose, and their
+  times add up.
+* `Turing.MultiTapeTM.transformsTapes_seq`: the same for `TransformsTapes`, when the postcondition
+  of the first machine implies the precondition of the second.
 -/
 
 @[expose] public section
@@ -45,13 +48,13 @@ noncomputable abbrev seq (tm₀ : MultiTapeTM k Symbol State₀) (tm₁ : MultiT
 
 variable {tm₀ : MultiTapeTM k Symbol State₀} {tm₁ : MultiTapeTM k Symbol State₁}
 
-/-- **Sequential composition of transformations.** If `tm₀` transforms `d` into `d'` and `tm₁`
-transforms `d'` into `d''`, then `seq` transforms `d` into `d''`: it takes the running steps of
-`tm₀`, whose halted configuration becomes the start of `tm₁`, then the steps of `tm₁`. The times
-add. -/
-theorem TransformsWithin.seq {d d' d'' : Tapes k Symbol input} {t₀ t₁ : ℕ}
-    {S : Fin k → Finset ℤ} (h₀ : tm₀.TransformsWithin d d' t₀ S)
-    (h₁ : tm₁.TransformsWithin d' d'' t₁ S) : (tm₀.seq tm₁).TransformsWithin d d'' (t₀ + t₁) S :=
+/-- **Sequential composition of runs.** If `tm₀` transforms `d` into `d'` and `tm₁` transforms
+`d'` into `d''`, both within `cells`, then `seq tm₀ tm₁` transforms `d` into `d''` within `cells`,
+with the time bounds adding. -/
+theorem TransformsWithinCells.seq {d d' d'' : Tapes k Symbol input} {t₀ t₁ : ℕ}
+    {cells : Fin k → Finset ℤ} (h₀ : tm₀.TransformsWithinCells d d' t₀ cells)
+    (h₁ : tm₁.TransformsWithinCells d' d'' t₁ cells) :
+    (tm₀.seq tm₁).TransformsWithinCells d d'' (t₀ + t₁) cells :=
   (h₀.mapRefl (combineLeftHom (handOver_some _)) fun _ h => h).trans
     (h₁.map combineRightHom fun _ h => h)
 
@@ -63,13 +66,13 @@ theorem transformsTapes_seq
     {P₀ P₁ : (input : List Symbol) → (Fin k → List Symbol) → Prop}
     {Q₀ Q₁ : (input : List Symbol) → (Fin k → List Symbol) → (Fin k → List Symbol) →
       List Symbol → Prop}
-    {t₀ t₁ : ℕ} {S : Fin k → Finset ℤ}
-    (h₀ : TransformsTapes tm₀ P₀ Q₀ t₀ S) (h₁ : TransformsTapes tm₁ P₁ Q₁ t₁ S)
+    {t₀ t₁ : ℕ} {cells : Fin k → Finset ℤ}
+    (h₀ : TransformsTapes tm₀ P₀ Q₀ t₀ cells) (h₁ : TransformsTapes tm₁ P₁ Q₁ t₁ cells)
     (hmid : ∀ input ws ws' e, P₀ input ws → Q₀ input ws ws' e → P₁ input ws') :
     TransformsTapes (tm₀.seq tm₁) P₀
       (fun input ws ws'' e => ∃ ws' e₀ e₁, Q₀ input ws ws' e₀ ∧ Q₁ input ws' ws'' e₁ ∧
         e = e₀ ++ e₁)
-      (t₀ + t₁) S := by
+      (t₀ + t₁) cells := by
   intro input ws out hP₀
   obtain ⟨ws', e₀, hQ₀, r₀⟩ := h₀ input ws out hP₀
   obtain ⟨ws'', e₁, hQ₁, r₁⟩ := h₁ input ws' (out ++ e₀) (hmid input ws ws' e₀ hP₀ hQ₀)
