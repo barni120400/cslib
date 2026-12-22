@@ -7,8 +7,7 @@ Authors: Christian Reitwiessner, Samuel Schlesinger, Aviv Bar Natan
 module
 
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.WordsCfg
-public import Cslib.Computability.Machines.Turing.MultiTape.Space.TransformsWithin
-public import Cslib.Computability.Machines.Turing.MultiTape.TapeLemmas
+public import Cslib.Computability.Machines.Turing.MultiTape.Space.TransformsWithinCells
 
 /-!
 # A machine that rewinds a work-tape head
@@ -25,15 +24,15 @@ nothing; with `write := some none` it erases the part of the word it walks over.
 
 This is a one-tape machine; to rewind tape `i` of a `k`-tape machine, place it there with
 `Turing.MultiTapeTM.tapeEmb` and transport its run with
-`Turing.MultiTapeTM.TransformsWithin.extendTapes`. The input head, the output and every other
+`Turing.MultiTapeTM.TransformsWithinCells.extendTapes`. The input head, the output and every other
 tape are then untouched by construction.
 
 ## Main results
 
 * `Turing.MultiTapeTM.rewindWork`: the one-tape machine that rewinds its head to the start of its
   word.
-* `Turing.MultiTapeTM.transformsWithin_rewindWork`: its run from the initial state, with the head
-  staying within `[-1, p]`.
+* `Turing.MultiTapeTM.transformsWithinCells_rewindWork`: its run from the initial state, with the
+  head staying within `[-1, p]`.
 -/
 
 namespace Turing.MultiTapeTM
@@ -92,12 +91,12 @@ lemma step_scan_none (hs : t p = none) :
 /-- The scanning phase: from `scan` at cell `l - 1`, with symbols on the cells `0, …, l - 1` and a
 blank on cell `-1`, the machine walks left to cell `-1`, writing `write` to the cells it leaves,
 moves right and halts. -/
-lemma runsWithin_scan {l : ℕ} {t' : ℤ → Option Symbol}
+lemma runsWithinCells_scan {l : ℕ} {t' : ℤ → Option Symbol}
     (ht : ∀ z : ℤ, 0 ≤ z → z < l → t z ≠ none) (h0 : t (-1) = none)
     (ht' : ∀ z, t' z = if 0 ≤ z ∧ z < l then write.getD (t z) else t z) :
-    (rewindWork Symbol write).RunsWithin ⟨some .scan, ip, fun _ => t, fun _ => (l : ℤ) - 1, out⟩
-      ⟨none, ip, fun _ => t', fun _ => 0, out⟩ (l + 1)
-      {c | ∀ i, c.workTapePos i ∈ Finset.Icc (-1) (l : ℤ)} := by
+    (rewindWork Symbol write).RunsWithinCells
+      ⟨some .scan, ip, fun _ => t, fun _ => (l : ℤ) - 1, out⟩
+      ⟨none, ip, fun _ => t', fun _ => 0, out⟩ (l + 1) fun _ => Finset.Icc (-1) (l : ℤ) := by
   induction l generalizing t with
   | zero =>
     obtain rfl : t' = t := funext fun z => by simpa [show ¬(0 ≤ z ∧ z < 0) by omega] using ht' z
@@ -119,17 +118,16 @@ end RewindWork
 
 open RewindWork in
 /-- **The run of the one-tape machine that rewinds its head.** Started with the tape holding a word
-`w` and the head at a position `p ≤ w.length`, inside the word or at the frontier just past it,
-the machine halts after `p + 2` steps with the head back at position `0`, on the tape `t'`: `write`
-applied to the cells `0, …, p - 1` and nothing else changed. Its head stays within the cells
-`-1, …, p`. -/
-public theorem transformsWithin_rewindWork (write : Option (Option Symbol))
+`w` and the head at a position `p ≤ w.length`, the machine halts after `p + 2` steps with the head
+back at position `0`, `write` applied to the cells `0, …, p - 1` and nothing else changed. The
+head stays within `[-1, p]`. -/
+public theorem transformsWithinCells_rewindWork (write : Option (Option Symbol))
     (ip : Fin (input.length + 2)) (out : List Symbol) {w : List Symbol} {p : ℕ}
     (hp : p ≤ w.length) {t' : ℤ → Option Symbol}
     (ht' : ∀ z, t' z = if 0 ≤ z ∧ z < p then write.getD (tapeOfList w z) else tapeOfList w z) :
-    (rewindWork Symbol write).TransformsWithin ⟨ip, fun _ => tapeOfList w, fun _ => p, out⟩
+    (rewindWork Symbol write).TransformsWithinCells ⟨ip, fun _ => tapeOfList w, fun _ => p, out⟩
       ⟨ip, fun _ => t', fun _ => 0, out⟩ (p + 2) fun _ => Finset.Icc (-1) (p : ℤ) :=
-  .head (mem_stepRel_iff.mpr step_start) (by simp) <| runsWithin_scan (t := tapeOfList w)
+  .head (mem_stepRel_iff.mpr step_start) (by simp) <| runsWithinCells_scan (t := tapeOfList w)
     (fun z hz hzp => mt (tapeOfList_eq_none_iff w z).mp (by lia))
     ((tapeOfList_eq_none_iff w _).mpr (.inl (by lia))) ht'
 

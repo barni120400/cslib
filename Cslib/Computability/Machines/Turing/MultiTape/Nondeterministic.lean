@@ -38,8 +38,8 @@ requires every path of at least `t` steps to end in a halted configuration.
 * `MultiTapeNTM`: the machine, an initial state and a transition relation
 * `Step`: the one-step relation on configurations
 * `RunPath`: finite relation series of steps
-* `RunsWithin`: a run between two configurations through given configurations, as
-  `SetRel.ReachesWithin` of the step relation
+* `RunsWithinCells`: a run between two configurations during which the work heads stay within
+  given cells, defined as `SetRel.ReachesWithin` for the step relation
 * `ComputationPath`: a run path starting at the initial configuration
 * `Adapter`, `Follows`: a machine follows another when it performs each of its transitions,
   reading and acting through an adapter
@@ -142,18 +142,11 @@ def time (p : ntm.RunPath input) : ℕ := p.length
 
 end RunPath
 
-section RunsWithin
-
-variable {k' : ℕ} {State' : Type*} {input' : List Symbol} {ntm' : MultiTapeNTM k' Symbol State'}
-  {c c' : Cfg k Symbol State input} {t : ℕ} {C : Set (Cfg k Symbol State input)}
-  {C' : Set (Cfg k' Symbol State' input')}
-
-/-- `ntm` runs from `c` to `c'` in at most `t` steps through configurations in `C`. -/
-abbrev RunsWithin (ntm : MultiTapeNTM k Symbol State) (c c' : Cfg k Symbol State input) (t : ℕ)
-    (C : Set (Cfg k Symbol State input)) : Prop :=
-  (ntm.stepRel input).ReachesWithin c c' t C
-
-end RunsWithin
+/-- `ntm` runs from `c` to `c'` in at most `t` steps, with the head of each work tape `i` staying
+within `cells i`. -/
+abbrev RunsWithinCells (ntm : MultiTapeNTM k Symbol State) (c c' : Cfg k Symbol State input)
+    (t : ℕ) (cells : Fin k → Finset ℤ) : Prop :=
+  (ntm.stepRel input).ReachesWithin c c' t {c | ∀ i, c.workTapePos i ∈ cells i}
 
 /-- A run path starting at the initial configuration for `input`. -/
 structure ComputationPath (ntm : MultiTapeNTM k Symbol State) (input : List Symbol)
@@ -232,8 +225,9 @@ lemma step (h : ntm'.Follows ntm state adapter)
 /-- **A follower mirrors the steps, up to stutters.** If `ntm'` follows `ntm`, and `f` sends a
 configuration in state `q` to one in state `state q`, from which `adapter` reads what the
 configuration reads and on which each adapted action acts as the action acts on the configuration,
-then `f` maps each running step of `ntm` to a step of `ntm'`. The step of a halted configuration to
-itself is mapped to a point, so `f` may send halted configurations to running ones. -/
+then `f` maps each running step of `ntm` to a step of `ntm'`. The target is
+`SetRel.id ∪ ntm'.stepRel` because `f` may send a halted configuration, which steps to itself, to a
+running one. -/
 def stepReflHom (h : ntm'.Follows ntm state adapter)
     (f : Cfg k Symbol State input → Cfg k' Symbol State' input')
     (hstate : ∀ c q, c.state = some q → (f c).state = some (state q))
