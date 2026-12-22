@@ -6,8 +6,8 @@ Authors: Christian Reitwiessner, Aviv Bar Natan
 
 module
 
-public import Mathlib.Data.Fintype.Inv
 public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.TransformsTapes
+public import Mathlib.Data.Fintype.Inv
 
 /-!
 # Extending a machine with additional work tapes
@@ -34,8 +34,9 @@ maps to a run path of the larger machine.
 
 ## Main results
 
-* `Turing.MultiTapeTM.TransformsWithin.extendTapes`: a transformation of some of the tapes, run
-  inside the machine with extended tapes.
+* `Turing.MultiTapeTM.TransformsWithinCells.extendTapes`: a transformation by `tm` of the tapes
+  selected by `e` gives a transformation by `tm.extendTapes e` that leaves the other tapes
+  unchanged.
 * `Turing.MultiTapeTM.TransformsTapes.tapeEmb`: a one-tape specification, read on tape `i`.
 -/
 
@@ -43,7 +44,8 @@ namespace Turing
 
 variable {k k' : ℕ} {Symbol State : Type*} {input : List Symbol}
 
-/-- The tapes selected by `e`. -/
+/-- The view of tapes along the embedding `e`: work tape `j` of the view is tape `e j`, with the
+input head and the output as they are. -/
 @[expose, simps -fullyApplied]
 public def Tapes.restrict (e : Fin k ↪ Fin k') (d : Tapes k' Symbol input) :
     Tapes k Symbol input :=
@@ -158,8 +160,8 @@ agrees with the adapter defining `extendTapes`. -/
       refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> simp only [Action.apply, embed] <;>
         cases partialInv e l <;> simp
 
-/-- The tapes of `D` selected by `e`, embedded into tapes and heads that are those of `D` elsewhere,
-are `D`. -/
+/-- Tapes are their own view along `e`, placed back among tapes and heads that agree with them
+outside the range of `e`. -/
 public lemma embed_restrict (e : Fin k ↪ Fin k') (D : Tapes k' Symbol input)
     (q : Option State) {tapes : Fin k' → ℤ → Option Symbol} {heads : Fin k' → ℤ}
     (h : ∀ l ∉ Set.range e, D.workTapes l = tapes l ∧ D.workTapePos l = heads l) :
@@ -167,19 +169,20 @@ public lemma embed_restrict (e : Fin k ↪ Fin k') (D : Tapes k' Symbol input)
   refine Cfg.ext rfl rfl ?_ ?_ rfl <;> funext l <;> by_cases hl : l ∈ Set.range e <;>
     first | simp [hl, h l hl] | (obtain ⟨j, rfl⟩ := hl; simp)
 
-/-- **A machine on some of the tapes.** If `tm` transforms the tapes of `D` selected by `e` into
-those of `D'`, and `D'` is `D` on the other tapes, then `tm.extendTapes e` transforms `D` into
-`D'`. -/
-public theorem TransformsWithin.extendTapes {tm : MultiTapeTM k Symbol State}
-    (e : Fin k ↪ Fin k') {D D' : Tapes k' Symbol input} {t : ℕ} {T : Fin k' → Finset ℤ}
-    (h : tm.TransformsWithin (D.restrict e) (D'.restrict e) t fun j => T (e j))
+/-- **Running a machine inside a larger machine.** If `tm` transforms the tapes of `D` selected
+by `e` into those of `D'`, and `D'` agrees with `D` on the other tapes, then `tm.extendTapes e`
+transforms `D` into `D'`. The heads of the other tapes do not move, so `cells` only has to contain
+their positions. -/
+public theorem TransformsWithinCells.extendTapes {tm : MultiTapeTM k Symbol State}
+    (e : Fin k ↪ Fin k') {D D' : Tapes k' Symbol input} {t : ℕ} {cells : Fin k' → Finset ℤ}
+    (h : tm.TransformsWithinCells (D.restrict e) (D'.restrict e) t fun j => cells (e j))
     (hD : ∀ l ∉ Set.range e, D'.workTapes l = D.workTapes l ∧ D'.workTapePos l = D.workTapePos l)
-    (hT : ∀ l ∉ Set.range e, D.workTapePos l ∈ T l) :
-    (tm.extendTapes e).TransformsWithin D D' t T := by
+    (hcells : ∀ l ∉ Set.range e, D.workTapePos l ∈ cells l) :
+    (tm.extendTapes e).TransformsWithinCells D D' t cells := by
   have h' := h.map (embedHom tm e D.workTapes D.workTapePos)
-    (u := {c | ∀ l, c.workTapePos l ∈ T l}) fun _ hc l =>
+    (u := {c | ∀ l, c.workTapePos l ∈ cells l}) fun _ hc l =>
     (em (l ∈ Set.range e)).elim (fun ⟨j, hj⟩ => hj ▸ by simpa using hc j)
-      fun hl => by simpa [hl] using hT l hl
+      fun hl => by simpa [hl] using hcells l hl
   rwa [embedHom_apply, embedHom_apply, embed_restrict e D' _ hD,
     embed_restrict e D _ fun _ _ => ⟨rfl, rfl⟩] at h'
 
@@ -207,18 +210,18 @@ other tapes stay at cell `0`. -/
 public theorem TransformsTapes.tapeEmb {tm : MultiTapeTM 1 Symbol State}
     {P : (input : List Symbol) → (Fin 1 → List Symbol) → Prop}
     {Q : (input : List Symbol) → (Fin 1 → List Symbol) → (Fin 1 → List Symbol) →
-      List Symbol → Prop} {t : ℕ} {S : Fin 1 → Finset ℤ}
-    (h : TransformsTapes tm P Q t S) (i : Fin k) :
+      List Symbol → Prop} {t : ℕ} {cells : Fin 1 → Finset ℤ}
+    (h : TransformsTapes tm P Q t cells) (i : Fin k) :
     TransformsTapes (tm.extendTapes (MultiTapeTM.tapeEmb i))
       (fun input ws => P input fun _ => ws i)
       (fun input ws ws' emitted =>
         ∃ v, Q input (fun _ => ws i) v emitted ∧ ws' = Function.update ws i (v 0))
-      t (Function.update (fun _ => {0}) i (S 0)) := by
+      t (Function.update (fun _ => {0}) i (cells 0)) := by
   intro input ws out hP
   obtain ⟨v, emitted, hQ, h⟩ := h input (fun _ => ws i) out hP
   refine ⟨Function.update ws i (v 0), emitted, ⟨v, hQ, rfl⟩,
     .extendTapes _ ?_ (fun l hl => ?_) fun l hl => ?_⟩
-  · rw [eq_const_of_unique v, eq_const_of_unique S] at h
+  · rw [eq_const_of_unique v, eq_const_of_unique cells] at h
     simpa [Tapes.restrict, Tapes.words, ← Function.const_def] using h
   · simp [Tapes.words, Function.update_of_ne (show l ≠ i by simpa using hl)]
   · simp [Function.update_of_ne (show l ≠ i by simpa using hl)]
