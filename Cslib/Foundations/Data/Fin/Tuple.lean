@@ -37,6 +37,12 @@ theorem append_addNat (a b : Fin n → α) (i : Fin n) : append a b (i.addNat n)
 theorem append_const (a : α) : append (fun _ : Fin m => a) (fun _ : Fin n => a) = fun _ => a :=
   append_castAdd_natAdd (f := fun _ => a)
 
+/-- Entrywise membership is preserved by `Fin.append`. -/
+theorem append_mem_append {α γ : Type*} [Membership α γ] {a : Fin m → α} {b : Fin n → α}
+    {S : Fin m → γ} {T : Fin n → γ} (ha : ∀ i, a i ∈ S i) (hb : ∀ i, b i ∈ T i) (j : Fin (m + n)) :
+    append a b j ∈ append S T j := by
+  cases j using addCases <;> simp [ha, hb]
+
 /-- Post-composition commutes with `Fin.append`. -/
 theorem comp_append (f : α → β) (a : Fin m → α) (b : Fin n → α) :
     f ∘ append a b = append (f ∘ a) (f ∘ b) := by
