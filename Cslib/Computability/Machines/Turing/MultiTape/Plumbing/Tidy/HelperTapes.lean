@@ -6,7 +6,7 @@ Authors: Aviv Bar Natan
 
 module
 
-public import Cslib.Computability.Machines.Turing.MultiTape.Space.TransformsWithinCells
+public import Cslib.Computability.Machines.Turing.MultiTape.Deterministic
 public import Cslib.Foundations.Data.Fin.Tuple
 
 /-!
