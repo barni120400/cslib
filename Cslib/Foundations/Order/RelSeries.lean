@@ -111,15 +111,6 @@ namespace Reaches
 lemma refl (a : α) : r.Reaches a a 0 :=
   ⟨.singleton r a, rfl, rfl, le_rfl⟩
 
-/-- A series of length zero has equal endpoints. -/
-lemma zero (h : r.Reaches a b 0) : a = b := by
-  obtain ⟨p, rfl, rfl, hp⟩ := h
-  exact RelSeries.subsingleton_of_length_eq_zero (Nat.eq_zero_of_le_zero hp) p.head_mem p.last_mem
-
-@[simp]
-lemma zero_iff : r.Reaches a b 0 ↔ a = b :=
-  ⟨zero, fun h => h ▸ refl a⟩
-
 /-- If `a` is related to `b`, then `a` reaches `b` in one step. -/
 lemma single (h : a ~[r] b) : r.Reaches a b 1 :=
   ⟨(RelSeries.singleton r a).snoc b (show ((RelSeries.singleton r a).last, b) ∈ r from h),

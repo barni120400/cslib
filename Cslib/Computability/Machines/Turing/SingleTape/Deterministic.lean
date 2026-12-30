@@ -48,7 +48,6 @@ We define a number of structures related to Turing machine computation:
 * `Stmt`: the write and movement operations a TM can do in a single step.
 * `SingleTapeTM`: the TM itself.
 * `Cfg`: the configuration of a TM, including internal and tape state.
-* `RunPath`: a finite sequence of configurations joined by machine steps.
 * `TimeComputable f`: a TM for computing `f`, packaged with a bound on runtime.
 * `PolyTimeComputable f`: `TimeComputable f` packaged with a polynomial bound on runtime.
 
@@ -212,9 +211,6 @@ def TransitionRelation (tm : SingleTapeTM Symbol) (c₁ c₂ : tm.Cfg) : Prop :=
 abbrev stepRel (tm : SingleTapeTM Symbol) : SetRel tm.Cfg tm.Cfg :=
   {(c, c') | tm.TransitionRelation c c'}
 
-/-- A finite run of the machine. A halted configuration has no outgoing step. -/
-abbrev RunPath (tm : SingleTapeTM Symbol) := RelSeries tm.stepRel
-
 /-- A proof of `tm` outputting `l'` on input `l`. -/
 def Outputs (tm : SingleTapeTM Symbol) (l l' : List Symbol) : Prop :=
   ReflTransGen tm.TransitionRelation (initCfg tm l) (haltCfg tm l')
@@ -222,17 +218,6 @@ def Outputs (tm : SingleTapeTM Symbol) (l l' : List Symbol) : Prop :=
 /-- A proof of `tm` outputting `l'` on input `l` in at most `m` steps. -/
 def OutputsWithinTime (tm : SingleTapeTM Symbol) (l l' : List Symbol) (m : ℕ) :=
   tm.stepRel.Reaches (initCfg tm l) (haltCfg tm l') m
-
-/-- A machine outputs `l'` on `l` exactly when a run connects the designated configurations. -/
-theorem outputs_iff_exists_runPath {tm : SingleTapeTM Symbol} {l l' : List Symbol} :
-    tm.Outputs l l' ↔ ∃ p : tm.RunPath, p.head = tm.initCfg l ∧ p.last = tm.haltCfg l' :=
-  Relation.reflTransGen_iff_exists_relSeries
-
-/-- A time bound limits the length of the witnessing run. -/
-theorem outputsWithinTime_iff_exists_runPath {tm : SingleTapeTM Symbol} {l l' : List Symbol}
-    {t : ℕ} : tm.OutputsWithinTime l l' t ↔
-      ∃ p : tm.RunPath, p.head = tm.initCfg l ∧ p.last = tm.haltCfg l' ∧ p.length ≤ t :=
-  Iff.rfl
 
 /--
 This lemma bounds the size blow-up of the output of a Turing machine.
