@@ -219,8 +219,8 @@ lemma step_of_state {cfg : Cfg k Symbol State input} {q : State} (h : cfg.state 
   apply step_iff.mp
   simp [MultiTapeNTM.Step, h]
 
-/-- A running configuration of `tm.adapt adapter` takes the adaptation of the action that `tm`
-selects on what `adapter` reads. -/
+/-- From a running configuration, `tm.adapt adapter` performs the adaptation of the action that
+`tm` selects on what `adapter` reads. -/
 lemma step_adapt {k' : ℕ} {adapter : MultiTapeNTM.Adapter k k' Symbol State State}
     {cfg : Cfg k' Symbol State input} {q : State} (h : cfg.state = some q) :
     (tm.adapt adapter).step cfg =
