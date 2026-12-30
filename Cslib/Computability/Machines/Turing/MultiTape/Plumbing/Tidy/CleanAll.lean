@@ -73,7 +73,7 @@ theorem transformsWithinCells_cleanAll (hmo : mark ≠ origin) {tm : MultiTapeTM
     {p : tm.RunPath input} (hhead : p.head = tm.initCfg input) (l r : Fin k → ℤ)
     (hV : ∀ i, p.visitedByTapeHead i = Finset.Icc (l i) (r i)) :
     (cleanAll k mark).TransformsWithinCells
-      (p.last.withHelpers fun i => markedTape mark origin (p.visitedByTapeHead i)).tapes
+      (p.last.tapes.withHelpers fun i => markedTape mark origin (p.visitedByTapeHead i))
       ⟨p.last.inputPos, fun _ _ => none, fun _ => 0, p.last.output⟩ (3 * p.space + 6 * k + 1)
       (Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1))
         fun i => Finset.Icc (l i - 1) (r i + 1)) := by
@@ -87,7 +87,7 @@ theorem transformsWithinCells_cleanAll (hmo : mark ≠ origin) {tm : MultiTapeTM
     have htape (z : ℤ) (hz : p.last.workTapes i z ≠ none) : z ∈ p.visitedByTapeHead i :=
       p.mem_visitedByTapeHead_of_workTapes_ne (by rw [hhead]; exact hz)
     rw [hV i] at h0 htape
-    simpa [hV i, Tapes.restrict, Tapes.pair, Cfg.tapes] using
+    simpa [hV i, Tapes.restrict, Tapes.pair, Tapes.withHelpers] using
       transformsWithinCells_cleanPair hmo h0 (hx i) htape
   · exact Fin.append_mem_append (fun i => Finset.Icc_subset_Icc (by lia) (by lia) (hx i))
       fun i => Finset.Icc_subset_Icc (by lia) (by lia) (hx i)
