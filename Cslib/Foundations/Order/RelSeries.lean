@@ -9,9 +9,6 @@ module
 public import Cslib.Init
 public import Mathlib.Order.RelSeries
 
-import Mathlib.Order.Iterate
-import Mathlib.Order.SuccPred.Nat
-
 /-!
 # Reachability in a bounded number of steps
 
@@ -28,8 +25,6 @@ relation series (`RelSeries`).
 
 ## Main statements
 
-* `RelSeries.apply_le_iterate`, `SetRel.Reaches.apply_le_iterate`: a monotone bound on each
-  step gives a bound on the final value by iteration.
 * `Relation.reflTransGen_iff_exists_relSeries` characterizes the reflexive transitive closure
   by the existence of a relation series.
 * `SetRel.reachesWithin_iff`: `ReachesWithin` in terms of a relation series that stays within `s`.
@@ -73,15 +68,12 @@ lemma exists_of_id_union (p : RelSeries (SetRel.id ∪ r)) :
 def StaysWithin (p : RelSeries r) (s : Set α) : Prop :=
   ∀ a ∈ p, a ∈ s
 
-/-- If each step bounds the next value of `f` by applying a monotone function `g` to the
-current value, iterating `g` along the series bounds the final value. -/
-lemma apply_le_iterate [Preorder β] (p : RelSeries r) (f : α → β) {g : β → β}
-    (hg : Monotone g) (hf : ∀ x y, x ~[r] y → f y ≤ g (f x)) :
-    f p.last ≤ g^[p.length] (f p.head) := by
-  induction p using RelSeries.inductionOn' with
+/-- If `f` increases by at most one per step, it increases by at most the length of the series. -/
+lemma apply_last_le_apply_head_add (p : RelSeries r) (f : α → ℕ)
+    (hf : ∀ x y, x ~[r] y → f y ≤ f x + 1) : f p.last ≤ f p.head + p.length := by
+  induction p using inductionOn' with
   | singleton x => simp
-  | snoc p x hx ih =>
-    simpa [Function.iterate_succ_apply'] using (hf _ _ hx).trans (hg ih)
+  | snoc p x hx ih => simpa using (hf _ _ hx).trans (by lia)
 
 end RelSeries
 
@@ -144,19 +136,11 @@ lemma mono (h : r.Reaches a b m) (hn : m ≤ n) : r.Reaches a b n :=
   let ⟨p, hh, hl, hm⟩ := h
   ⟨p, hh, hl, hm.trans hn⟩
 
-/-- Iterate a monotone one-step bound up to the step limit. The assumption `ha` ensures that
-extra iterations beyond the length of the witnessing series can only increase the bound. -/
-lemma apply_le_iterate [Preorder β] (h : r.Reaches a b n) (f : α → β) {g : β → β}
-    (hg : Monotone g) (ha : f a ≤ g (f a)) (hf : ∀ x y, x ~[r] y → f y ≤ g (f x)) :
-    f b ≤ g^[n] (f a) := by
-  obtain ⟨p, rfl, rfl, hp⟩ := h
-  exact (p.apply_le_iterate f hg hf).trans (hg.monotone_iterate_of_le_map ha hp)
-
 /-- If `f` increases by at most one per step, its total increase is bounded by the step bound. -/
 lemma apply_le_apply_add (h : r.Reaches a b n) (f : α → ℕ)
     (hf : ∀ x y, x ~[r] y → f y ≤ f x + 1) : f b ≤ f a + n := by
-  rw [← Nat.succ_iterate]
-  exact h.apply_le_iterate f (fun _ _ h => Nat.succ_le_succ h) (Nat.le_succ _) hf
+  obtain ⟨p, rfl, rfl, hp⟩ := h
+  exact (p.apply_last_le_apply_head_add f hf).trans (by lia)
 
 /-- Relation homomorphisms preserve reachability with the same step bound. -/
 lemma map (f : r.Hom r') (h : r.Reaches a b n) : r'.Reaches (f a) (f b) n :=
