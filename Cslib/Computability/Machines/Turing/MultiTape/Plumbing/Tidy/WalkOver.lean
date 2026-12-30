@@ -21,13 +21,16 @@ With `erase = some s` it also cleans the cells it walks over: it blanks the work
 helper cell if it holds `s`. A helper cell holding another symbol is kept, so that a cell can stay
 marked while the others are cleaned.
 
-## Main results
+## Main definitions
 
 * `Turing.MultiTapeTM.walkOver`: the machine.
-* `Turing.MultiTapeTM.WalkOver.step_move` and `Turing.MultiTapeTM.WalkOver.step_stop`: its step
-  on a cell it walks over, and on the cell it halts on.
-* `Turing.MultiTapeTM.transformsWithinCells_walkOver`: its run from cell `x` over `n` cells when it
-  does not erase.
+
+## Main results
+
+* `Turing.MultiTapeTM.WalkOver.step_move` and `Turing.MultiTapeTM.WalkOver.step_stop`: the step of
+  `walkOver` on a cell it walks over, and on the cell it halts on.
+* `Turing.MultiTapeTM.transformsWithinCells_walkOver`: the run of `walkOver` over the cells it
+  walks over, to the cell it halts on, when it does not erase.
 -/
 
 @[expose] public section
@@ -37,9 +40,9 @@ namespace Turing.MultiTapeTM
 variable {Symbol : Type*} {input : List Symbol}
 
 open scoped Classical in
-/-- The machine on a work tape with its helper tape that moves both heads by `d`, for as long as
-the helper cell under the head is marked (`marked = true`) or blank (`marked = false`). With
-`erase = some s` it blanks every work cell it walks over, and the helper cell if it holds `s`. -/
+/-- The machine on one work tape with its helper tape that moves both heads by `d` while the helper
+cell under them is marked (`marked = true`) or blank (`marked = false`), and then halts. With
+`erase = some s` it blanks the work cells it walks over, and the helper cells holding `s`. -/
 noncomputable def walkOver (d : SignType) (marked : Bool) (erase : Option Symbol := none) :
     MultiTapeTM (1 + 1) Symbol Unit :=
   ofTr () fun _ _ work =>
@@ -54,8 +57,8 @@ variable {d : SignType} {marked : Bool} {erase : Option Symbol} {ip : Fin (input
 namespace WalkOver
 
 open scoped Classical in
-/-- Walking over a cell: the heads move by `d`. With `erase = some s` the work cell is blanked, and
-the helper cell if it holds `s`. -/
+/-- On a cell it walks over, `walkOver` moves both heads by `d`. With `erase = some s` it blanks the
+work cell, and the helper cell if it holds `s`. -/
 lemma step_move (h : (helper x).isSome = marked) :
     (walkOver d marked erase).step ((Tapes.pair ip tape helper x out).cfg (some ())) =
       (Tapes.pair ip (erase.elim tape fun _ => Function.update tape x none)
@@ -66,7 +69,7 @@ lemma step_move (h : (helper x).isSome = marked) :
   | none => simp [walkOver, h]
   | some s => simp [walkOver, h]; split_ifs with hs <;> simp [hs]
 
-/-- Halting on a cell that is not walked over: nothing changes. -/
+/-- On a cell it does not walk over, `walkOver` halts and changes nothing. -/
 lemma step_stop (h : (helper x).isSome ≠ marked) :
     (walkOver d marked erase).step ((Tapes.pair ip tape helper x out).cfg (some ())) =
       (Tapes.pair ip tape helper x out).cfg none := by
@@ -76,9 +79,9 @@ end WalkOver
 
 open WalkOver
 
-/-- **The run of `walkOver`.** If the `n` cells from cell `x` in direction `d` are walked over and
-the next cell `y` is not, the machine started on cell `x` halts on cell `y` after `n + 1` steps.
-Without erasing, it leaves the tapes as they are. -/
+/-- **The run of `walkOver` without erasing.** If the `n` cells from cell `x` in direction `d` are
+walked over and the next cell `y` is not, the machine started on cell `x` halts on cell `y` after
+`n + 1` steps and leaves the tapes as they are. -/
 theorem transformsWithinCells_walkOver (d : SignType) (marked : Bool) (n : ℕ) {cells : Finset ℤ}
     (hy : y = x + d * n) (hwalk : ∀ j < n, (helper (x + d * j)).isSome = marked)
     (hstop : (helper y).isSome ≠ marked) (hcells : ∀ j ≤ n, x + d * j ∈ cells) :

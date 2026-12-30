@@ -29,8 +29,9 @@ Work tape `i` is tape `Fin.castAdd k i` and its helper tape is tape `Fin.natAdd 
 
 ## Main results
 
-* `Turing.Action.apply_withHelpers`: such an action acts on such a configuration as the action acts
-  on the configuration, and it writes on the helper cells under the heads.
+* `Turing.Action.apply_withHelpers`: an action with helper tapes acts on a configuration with
+  helper tapes as the action acts on the configuration, and it writes on the helper cells under the
+  heads.
 * `Turing.Tapes.init_withHelpers`: the initial tapes with blank helper tapes are the initial tapes
   on `k + k` work tapes.
 * `Turing.pairAction_apply` and `Turing.MultiTapeTM.step_pair`: the effect of a pair action, and
