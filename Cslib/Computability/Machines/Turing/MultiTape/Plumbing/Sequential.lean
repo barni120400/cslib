@@ -30,8 +30,8 @@ the first machine halts on `Tapes.words`, which are exactly starting tapes for t
   times add up.
 * `Turing.MultiTapeTM.transformsTapes_seq`: the same for `TransformsTapes`, when the postcondition
   of the first machine implies the precondition of the second.
-* `Turing.MultiTapeTM.seqAll`: a family of machines run one after the other, and
-  `Turing.MultiTapeTM.transformsWithinCells_seqAll_extendTapes`: the transformation of one machine
+* `Turing.MultiTapeTM.seqAll`: a family of machines run one after the other.
+* `Turing.MultiTapeTM.transformsWithinCells_seqAll_extendTapes`: the transformation of one machine
   placed on each of several disjoint groups of tapes in turn.
 -/
 
@@ -111,7 +111,8 @@ noncomputable def seqAll : (n : ℕ) → (Fin n → MultiTapeTM k Symbol State) 
 open scoped Classical in
 /-- **A machine on each of several disjoint groups of tapes in turn.** If `tm` transforms each
 group of tapes of `D` into that group of `D'`, and `D'` is `D` on the remaining tapes, then the
-machines `tm.extendTapes (e i)` run in turn transform `D` into `D'`. The times add. -/
+machines `tm.extendTapes (e i)` run in turn transform `D` into `D'`. The times add up, with one
+more step. -/
 theorem transformsWithinCells_seqAll_extendTapes {n j : ℕ} {tm : MultiTapeTM j Symbol State}
     (e : Fin n → Fin j ↪ Fin k) (he : ∀ i i' a b, e i a = e i' b → i = i')
     {D D' : Tapes k Symbol input} {cells : Fin k → Finset ℤ} (t : Fin n → ℕ)
