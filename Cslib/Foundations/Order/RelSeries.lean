@@ -25,8 +25,8 @@ relation series (`RelSeries`).
 
 ## Main statements
 
-* `Relation.reflTransGen_iff_exists_relSeries` characterizes the reflexive transitive closure
-  by the existence of a relation series.
+* `SetRel.exists_reaches_iff_reflTransGen`: reaching in some number of steps is the reflexive
+  transitive closure.
 * `SetRel.reachesWithin_iff`: `ReachesWithin` in terms of a relation series that stays within `s`.
 * `SetRel.ReachesWithin.trans`: reachability within `s` is transitive, and the step bounds add up.
 * `SetRel.ReachesWithin.mapRefl`: a map `f` preserves reachability if for every step of `r` from
@@ -76,25 +76,6 @@ lemma apply_last_le_apply_head_add (p : RelSeries r) (f : α → ℕ)
   | snoc p x hx ih => simpa using (hf _ _ hx).trans (by lia)
 
 end RelSeries
-
-/-- Reachability gives a relation series between the two endpoints. -/
-theorem Relation.ReflTransGen.exists_relSeries {R : α → α → Prop} {a b : α}
-    (h : Relation.ReflTransGen R a b) :
-    ∃ p : RelSeries {(x, y) | R x y}, p.head = a ∧ p.last = b := by
-  induction h with
-  | refl => exact ⟨.singleton _ _, rfl, rfl⟩
-  | tail _ hstep ih =>
-    obtain ⟨p, hh, rfl⟩ := ih
-    exact ⟨p.snoc _ hstep, by simpa using hh, by simp⟩
-
-/-- Two elements are related by the reflexive transitive closure of `R` exactly when a
-relation series of `R` connects them. -/
-theorem Relation.reflTransGen_iff_exists_relSeries {R : α → α → Prop} {a b : α} :
-    Relation.ReflTransGen R a b ↔
-      ∃ p : RelSeries {(x, y) | R x y}, p.head = a ∧ p.last = b := by
-  refine ⟨Relation.ReflTransGen.exists_relSeries, ?_⟩
-  rintro ⟨p, rfl, rfl⟩
-  exact p.reflTransGen
 
 namespace SetRel
 
@@ -146,6 +127,15 @@ lemma mapRefl (f : r.Hom (SetRel.id ∪ r')) (h : r.Reaches a b n) : r'.Reaches 
   ⟨q, by simp [hqh, hh], by simp [hql, hl], hqn.trans hn⟩
 
 end Reaches
+
+/-- `a` reaches `b` in some number of steps exactly when the reflexive transitive closure of `r`
+relates them. -/
+theorem exists_reaches_iff_reflTransGen :
+    (∃ n, r.Reaches a b n) ↔ Relation.ReflTransGen (· ~[r] ·) a b := by
+  refine ⟨fun ⟨_, p, hh, hl, _⟩ => hh ▸ hl ▸ p.reflTransGen, fun h => ?_⟩
+  induction h with
+  | refl => exact ⟨0, .refl a⟩
+  | tail _ h ih => exact ih.imp' (· + 1) fun _ hn => hn.trans (.single h)
 
 /-- `r.ReachesWithin a b n s` means that `a` reaches `b` in at most `n` steps of `r` without
 leaving `s`. See `reachesWithin_iff` for the statement with a relation series. -/

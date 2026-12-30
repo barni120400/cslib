@@ -43,7 +43,8 @@ theorem Relation.ReflTransGen.exists_relSeries_lt_encard
     (h : Relation.ReflTransGen R a b) :
     ∃ p : RelSeries {(x, y) | R x y}, p.head = a ∧ p.last = b ∧
       (p.length : ℕ∞) < {x | Relation.ReflTransGen R a x}.encard := by
-  obtain ⟨p, rfl, rfl⟩ := h.exists_relSeries
+  obtain ⟨_, p, rfl, rfl, -⟩ :=
+    (SetRel.exists_reaches_iff_reflTransGen (r := {(x, y) | R x y})).mpr h
   obtain ⟨q, hh, hl, _, hinj⟩ := p.exists_injective
   refine ⟨q, hh, hl, lt_of_lt_of_le (Nat.cast_lt.mpr (Nat.lt_succ_self q.length)) ?_⟩
   refine (Set.le_encard_iff_exists_fin_injective _ _).mpr ⟨q, ?_, hinj⟩
