@@ -25,14 +25,16 @@ heads to their starting cells. It is three machines joined by `seq`:
 
 The time and space overhead is linear.
 
-## Main results
+## Main definitions
 
 * `Turing.MultiTapeTM.tidy`: the machine.
-* `Turing.MultiTapeTM.ComputesInTimeAndSpace.tidy`: if `tm` computes an output in time `t` and
-  space `s`, then `tidy tm mark origin` computes it tidily in time `2 * t + 9 * s + 5` and space
-  `6 * s`.
-* `Turing.MultiTapeTM.ComputableInTimeAndSpace.tidy`: a computable function is tidily computable
-  within these bounds.
+
+## Main results
+
+* `Turing.MultiTapeTM.ComputesInTimeAndSpace.tidy`: if `tm` computes an output, then
+  `tidy tm mark origin` computes it tidily, with linear time and space overhead.
+* `Turing.MultiTapeTM.ComputableInTimeAndSpace.tidy`: a computable function is tidily computable,
+  with linear time and space overhead.
 -/
 
 @[expose] public section
@@ -53,8 +55,8 @@ noncomputable def tidy (tm : MultiTapeTM k Symbol State) (mark origin : Symbol) 
 
 /-- **Every computation can be made tidy.** If `tm` computes `output` from `input` in time `t` and
 space `s`, then `tidy tm mark origin` computes it tidily in time `2 * t + 9 * s + 5` and space
-`6 * s`: it takes at most twice the steps of `tm`, three steps per visited cell and `6 * k + 5`
-more, and it visits at most twice the cells of `tm` and `4 * k` more. -/
+`6 * s`. The symbols `mark` and `origin` must differ, so that the helper tapes distinguish cell `0`
+from the other visited cells. -/
 theorem ComputesInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State}
     {input output : List Symbol} {t s : ℕ} (h : tm.ComputesInTimeAndSpace input output t s) :
     (tidy tm mark origin).ComputesTidilyInTimeAndSpace input output (2 * t + 9 * s + 5)
@@ -62,17 +64,17 @@ theorem ComputesInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k 
   have hk : k ≤ s := h.2.2.numTapes_le
   obtain ⟨p, hhead, hhalt, rfl, ht, hs⟩ := computesInTimeAndSpace_iff_exists_runPath.mp h
   -- the cells each head visits form an interval; the cleanup uses one more cell on each side
-  choose l r hV using p.exists_visitedByTapeHead_eq_Icc
+  choose l r hvisited using p.exists_visitedByTapeHead_eq_Icc
   have hcells (i : Fin k) : p.visitedByTapeHead i ⊆ Finset.Icc (l i - 1) (r i + 1) :=
-    hV i ▸ Finset.Icc_subset_Icc (by lia) (by lia)
+    hvisited i ▸ Finset.Icc_subset_Icc (by lia) (by lia)
   have hsum : ∑ i, (Finset.Icc (l i - 1) (r i + 1)).card ≤ p.space + 2 * k := by
     refine (Finset.sum_le_sum fun i _ => ?_ : _ ≤ ∑ i, (p.spaceUsedByTape i + 2)).trans_eq
       (by simp [RunPath.space, Finset.sum_add_distrib, mul_comm])
-    rw [RunPath.spaceUsedByTape, hV i, Int.card_Icc, Int.card_Icc]
+    rw [RunPath.spaceUsedByTape, hvisited i, Int.card_Icc, Int.card_Icc]
     lia
   have hin : (p.last.inputPos : ℕ) ≤ 1 + p.length := by
     simpa [hhead, add_comm] using inputPos_last_runPath_le p
-  have h₂ := transformsWithinCells_cleanAll hmo hhead l r hV
+  have h₂ := transformsWithinCells_cleanAll hmo hhead l r hvisited
   -- `track`, then `cleanAll`, then the input head is rewound
   refine ⟨Fin.append (fun i => Finset.Icc (l i - 1) (r i + 1))
     fun i => Finset.Icc (l i - 1) (r i + 1), ?_,
@@ -83,8 +85,8 @@ theorem ComputesInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k 
   · simpa [Pi.le_def, Fin.forall_fin_add] using hcells
   · lia
 
-/-- If `tm` computes a function in time `t` and space `s`, then `tidy tm mark origin` computes it
-tidily in time `2 * t + 9 * s + 5` and space `6 * s`. -/
+/-- `ComputesInTimeAndSpace.tidy` for a function: `tidy tm mark origin` computes tidily every
+function that `tm` computes, with the same time and space overhead. -/
 theorem ComputesFunInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM k Symbol State}
     {α β : Type*} {encIn : α ↪ List Symbol} {encOut : β ↪ List Symbol} {f : α → β} {t s : α → ℕ}
     (h : tm.ComputesFunInTimeAndSpace encIn encOut f t s) :
@@ -92,7 +94,8 @@ theorem ComputesFunInTimeAndSpace.tidy (hmo : mark ≠ origin) {tm : MultiTapeTM
       (fun a => 2 * t a + 9 * s a + 5) (fun a => 6 * s a) :=
   fun a => (h a).tidy hmo
 
-/-- **Computable functions are tidily computable**, with linear time and space overhead. -/
+/-- **Computable functions are tidily computable.** A function computable in time `t` and space `s`
+is tidily computable with linear overhead in both. -/
 theorem ComputableInTimeAndSpace.tidy {α β : Type*} {f : α → β} {encIn : α ↪ List Bool}
     {encOut : β ↪ List Bool} {t s : α → ℕ} (h : ComputableInTimeAndSpace f encIn encOut t s) :
     ComputableTidilyInTimeAndSpace f encIn encOut (fun a => 2 * t a + 9 * s a + 5)

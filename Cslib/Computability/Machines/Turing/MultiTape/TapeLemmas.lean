@@ -13,7 +13,8 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Space.Basic
 
 This file collects how a step moves the work-tape heads and changes the work tapes, and what this
 implies for the cells visited along a run path: a head moves by at most one cell per step, so it
-visits every cell between its first and last positions, and a cell changes only under its head.
+visits every cell between its first and last positions and the cells it visits form an interval,
+and a cell changes only under its head.
 
 -/
 
