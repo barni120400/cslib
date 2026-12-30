@@ -15,7 +15,7 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.Track
 `cleanPair mark` is a machine on one work tape with its helper tape. It expects what
 `Turing.MultiTapeTM.track` leaves: the helper tape marks an interval of cells that contains
 cell `0`, the head and every non-blank cell of the work tape. It blanks both tapes and returns
-the heads to cell `0`, in five steps:
+the heads to cell `0`. It is five machines joined by `seq`:
 
 1. `walkOver 1 true` walks right over the marked cells, to the first cell after them.
 2. `walkOver (-1) false` steps back onto the last marked cell.
@@ -24,13 +24,16 @@ the heads to cell `0`, in five steps:
 4. `walkOver 1 false` walks right over the blank cells, to cell `0`.
 5. `markHeads 1 none` erases the symbol on cell `0`.
 
-## Main results
+## Main definitions
 
 * `Turing.MultiTapeTM.cleanPair`: the machine.
+
+## Main results
+
 * `Turing.MultiTapeTM.transformsWithinCells_walkOver_clean`: the run of the walk that cleans the
   marked cells.
-* `Turing.MultiTapeTM.transformsWithinCells_cleanPair`: its run from a marked interval to blank
-  tapes.
+* `Turing.MultiTapeTM.transformsWithinCells_cleanPair`: the run of `cleanPair` from a marked
+  interval to blank tapes.
 -/
 
 @[expose] public section
@@ -40,8 +43,9 @@ namespace Turing.MultiTapeTM
 variable {Symbol : Type*} {input : List Symbol} {mark origin : Symbol}
   {ip : Fin (input.length + 2)} {tape : ℤ → Option Symbol} {out : List Symbol} {l r x a b : ℤ}
 
-/-- The machine that cleans a work tape and its helper tape, when the helper tape marks an interval
-of cells that contains cell `0`, the head and every non-blank cell of the work tape. -/
+/-- The machine that blanks a work tape and its helper tape and returns their heads to cell `0`,
+when the helper tape marks an interval of cells that contains cell `0`, the head and every
+non-blank cell of the work tape. -/
 noncomputable def cleanPair (mark : Symbol) :
     MultiTapeTM (1 + 1) Symbol ((((Unit ⊕ Unit) ⊕ Unit) ⊕ Unit) ⊕ Unit) :=
   ((((walkOver 1 true).seq (walkOver (-1) false)).seq (walkOver (-1) true (some mark))).seq
@@ -61,9 +65,10 @@ lemma markedTape_erase (hmo : mark ≠ origin) (hlx : l ≤ x) :
   by_cases hx : x = 0 <;> by_cases hz : z = x <;>
     simp [markedTape, hx, hz, hlx, hmo.symm] <;> grind
 
-/-- **The cleaning walk.** Started on cell `x` with the helper tape marking the cells `l, …, x`,
-outside of which the work tape is blank, `walkOver (-1) true (some mark)` walks left to cell
-`l - 1`. It blanks the work tape and leaves only the symbol on cell `0` of the helper tape. -/
+/-- Started on cell `x` with the helper tape marking the cells `l, …, x`, outside of which the work
+tape is blank, `walkOver (-1) true (some mark)` walks left to cell `l - 1`, in one step per marked
+cell and one more. It blanks the work tape and leaves only the symbol on cell `0` of the helper
+tape. -/
 theorem transformsWithinCells_walkOver_clean (hmo : mark ≠ origin) (hl : l ≤ 0) (hx : l - 1 ≤ x)
     (htape : ∀ z, tape z ≠ none → l ≤ z ∧ z ≤ x) (ha : a ≤ l - 1) (hb : x ≤ b) :
     (walkOver (-1) true (some mark)).TransformsWithinCells
@@ -95,7 +100,7 @@ theorem transformsWithinCells_cleanPair (hmo : mark ≠ origin) (h0 : 0 ∈ Fins
       (.pair ip (fun _ => none) (fun _ => none) 0 out) (3 * (Finset.Icc l r).card + 6)
       fun _ => Finset.Icc (l - 1) (r + 1) := by
   simp only [Finset.mem_Icc] at h0 hx htape
-  -- the five steps, in the order of `cleanPair`; the symbol on cell `0` is erased last
+  -- the five machines, in the order of `cleanPair`; the symbol on cell `0` is erased last
   have h := ((((transformsWithinCells_walkOver (ip := ip) (tape := tape) (out := out)
       (cells := Finset.Icc (l - 1) (r + 1)) (helper := markedTape mark origin (Finset.Icc l r))
       (x := x) (y := r + 1) 1 true (r + 1 - x).toNat ?_ ?_ ?_ ?_).seq
