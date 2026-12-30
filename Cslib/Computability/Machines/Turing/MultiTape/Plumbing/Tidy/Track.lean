@@ -13,7 +13,7 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Sequential
 # Tracking the cells a machine visits
 
 `track tm mark origin` runs `tm` on its work tapes and gives each of them a helper tape (see
-`Turing.Cfg.withHelpers`) that ends up marking the cells the head of the work tape has visited:
+`Turing.Tapes.withHelpers`) that ends up marking the cells the head of the work tape has visited:
 `origin` on cell `0` and `mark` on the other visited cells. A machine that runs after it can read
 off the helper tapes where `tm` has been, and find cell `0` again.
 
@@ -143,7 +143,7 @@ tapes the path ends on, with helper tape `i` marking exactly the cells that the 
 theorem transformsWithinCells_track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol)
     {p : tm.RunPath input} (hhead : p.head = tm.initCfg input) (hlast : p.last.Halted) :
     (track tm mark origin).TransformsWithinCells (.init (k + k) input)
-      (p.last.withHelpers fun i => markedTape mark origin (p.visitedByTapeHead i)).tapes
+      (p.last.tapes.withHelpers fun i => markedTape mark origin (p.visitedByTapeHead i))
       (p.length + 2) (Fin.append p.visitedByTapeHead p.visitedByTapeHead) := by
   have hcells : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ p.visitedByTapeHead i := fun c hc i =>
     p.mem_visitedByTapeHead.mpr ⟨c, hc, rfl⟩
@@ -151,11 +151,12 @@ theorem transformsWithinCells_track (tm : MultiTapeTM k Symbol State) (mark orig
     runsWithinCells_withHelpers (mark := mark) (origin := origin) p hcells
   rw [hhead, ← markCell_origin, show p.last.withHelpers helpers =
     (p.last.withHelpers helpers).tapes.cfg none from Cfg.ext hlast rfl rfl rfl rfl] at hrun
-  have h₀ := transformsWithinCells_markHeads (some origin) (tm.initCfg input) (fun _ _ => none)
+  have h₀ := transformsWithinCells_markHeads (some origin) (.init k input) (fun _ _ => none)
     (hhead ▸ hcells _ p.head_mem : ∀ i, (tm.initCfg input).workTapePos i ∈ _)
-  rw [initCfg, Cfg.init_withHelpers] at h₀
-  have h₂ := transformsWithinCells_markHeads (some mark) p.last helpers (hcells _ p.last_mem)
-  simp only [hhelpers] at h₂
+  rw [Tapes.init_withHelpers] at h₀
+  have h₂ := transformsWithinCells_markHeads (some mark) p.last.tapes helpers
+    (hcells _ p.last_mem)
+  simp only [Cfg.tapes_workTapePos, hhelpers] at h₂
   exact ((h₀.seq hrun).seq h₂).mono (by lia) le_rfl
 
 end Turing.MultiTapeTM
