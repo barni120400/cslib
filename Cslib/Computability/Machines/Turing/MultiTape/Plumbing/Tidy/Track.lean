@@ -66,14 +66,15 @@ theorem step_withHelpers (tm : MultiTapeTM k Symbol State) (mark : Symbol)
   rw [withHelpers, step_adapt (cfg := c.withHelpers helpers) hq, step_of_state hq]
   simp [Cfg.workTapeSymbols_withHelpers, Action.apply_withHelpers, Function.comp_def, markCell]
 
-/-- The helper tape that marks the cells `V`: cell `0` holds `origin`, the other cells of `V` hold
+/-- The helper tape that marks the cells `s`: cell `0` holds `origin`, the other cells of `s` hold
 `mark`, and the remaining cells are blank. -/
-def markedTape (mark origin : Symbol) (V : Finset ℤ) (z : ℤ) : Option Symbol :=
-  if z = 0 then some origin else if z ∈ V then some mark else none
+def markedTape (mark origin : Symbol) (s : Finset ℤ) (z : ℤ) : Option Symbol :=
+  if z = 0 then some origin else if z ∈ s then some mark else none
 
-/-- A helper tape that marks the cells `V` is non-blank on cell `0` and on the cells of `V`. -/
-lemma isSome_markedTape (mark origin : Symbol) (V : Finset ℤ) (z : ℤ) :
-    (markedTape mark origin V z).isSome = decide (z = 0 ∨ z ∈ V) := by
+/-- The helper tape that marks the cells `s` is non-blank exactly on cell `0` and on the cells of
+`s`. -/
+lemma isSome_markedTape (mark origin : Symbol) (s : Finset ℤ) (z : ℤ) :
+    (markedTape mark origin s z).isSome = decide (z = 0 ∨ z ∈ s) := by
   simp only [markedTape]
   split_ifs <;> simp [*]
 
@@ -91,17 +92,17 @@ lemma markCell_none_markedTape_empty (mark origin : Symbol) :
   by_cases hz : z = 0 <;> simp [markCell, markedTape, hz]
 
 /-- Marking a cell of a helper tape adds the cell to the cells it marks. -/
-lemma markCell_markedTape (mark origin : Symbol) (V : Finset ℤ) (x : ℤ) :
-    markCell (some mark) (markedTape mark origin V) x = markedTape mark origin (insert x V) := by
+lemma markCell_markedTape (mark origin : Symbol) (s : Finset ℤ) (x : ℤ) :
+    markCell (some mark) (markedTape mark origin s) x = markedTape mark origin (insert x s) := by
   funext z
   simp only [markCell, Option.map_some]
   grind [markedTape, Function.update_apply]
 
 variable {tm : MultiTapeTM k Symbol State} {mark origin : Symbol}
 
-/-- `tm.withHelpers mark`, started on helper tapes that hold only `origin`, follows a run path of
-`tm` step by step. Marking the cells under the heads then gives helper tapes that mark the cells
-the path visits. -/
+/-- Started on helper tapes that hold only `origin`, `tm.withHelpers mark` follows a run path of
+`tm` and reaches helper tapes that mark the cells the path visits once the cells under the heads
+are marked as well. -/
 private theorem runsWithinCells_withHelpers (p : tm.RunPath input) {cells : Fin k → Finset ℤ}
     (hcells : ∀ c ∈ p, ∀ i, c.workTapePos i ∈ cells i) :
     ∃ helpers, (tm.withHelpers mark).RunsWithinCells
@@ -136,7 +137,7 @@ noncomputable def track (tm : MultiTapeTM k Symbol State) (mark origin : Symbol)
     MultiTapeTM (k + k) Symbol ((Unit ⊕ State) ⊕ Unit) :=
   ((markHeads k (some origin)).seq (tm.withHelpers mark)).seq (markHeads k (some mark))
 
-/-- **Tracking a run.** `track tm mark origin` follows a halting run path of `tm` from its initial
+/-- **The run of `track`.** The machine follows a halting run path of `tm` from its initial
 configuration, taking two more steps and staying within the cells of the path. It halts on the
 tapes the path ends on, with helper tape `i` marking exactly the cells that the head of work tape
 `i` visits on the path. -/
