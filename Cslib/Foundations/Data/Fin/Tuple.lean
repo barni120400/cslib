@@ -16,7 +16,8 @@ Lemmas about `Fin.append` not (yet) in Mathlib: the two parts of an appended tup
 appending constant tuples with the same value gives a constant tuple, appending preserves entrywise
 membership, and appending commutes with post-composition and with updating an entry on either side.
 `Fin.append_addNat` is `Fin.append_right` in the form that `simp` gives to an index of
-`Fin (n + n)`.
+`Fin (n + n)`, and `Fin.append_one_zero` and `Fin.append_one_one` give the entries of two appended
+tuples of length one.
 -/
 
 @[expose] public section
