@@ -229,9 +229,7 @@ is bounded by the output length of the first machine.
 lemma output_length_le_input_length_add_time (tm : SingleTapeTM Symbol) (l l' : List Symbol) (t : ℕ)
     (h : tm.OutputsWithinTime l l' t) :
     l'.length ≤ max 1 l.length + t := by
-  have hspace := h.apply_le_apply_add (Cfg.spaceUsed tm) fun a b hstep =>
-    Cfg.spaceUsed_step a b hstep
-  grind
+  grind [h.apply_le_apply_add (Cfg.spaceUsed tm) Cfg.spaceUsed_step]
 
 section Computers
 
@@ -281,43 +279,30 @@ section compComputerLemmas
 
 /-! ### Composition Computer Lemmas -/
 
-variable (tm1 tm2 : SingleTapeTM Symbol) (cfg1 : tm1.Cfg) (cfg2 : tm2.Cfg)
+variable (tm1 tm2 : SingleTapeTM Symbol)
 
 lemma compComputer_q₀_eq : (compComputer tm1 tm2).q₀ = Sum.inl tm1.q₀ := rfl
 
-/--
-Convert a `Cfg` over the first input machine to a config over the composed machine.
-Note it may transition to the start state of the second machine if the first machine halts.
--/
-private def toCompCfg_left : (compComputer tm1 tm2).Cfg :=
-  match cfg1.state with
-  | some q => ⟨some (Sum.inl q), cfg1.BiTape⟩
-  | none => ⟨some (Sum.inr tm2.q₀), cfg1.BiTape⟩
-
-/-- Convert a `Cfg` over the second input machine to a config over the composed machine -/
-private def toCompCfg_right : (compComputer tm1 tm2).Cfg :=
-  ⟨Option.map Sum.inr cfg2.state, cfg2.BiTape⟩
-
 /-- The first machine's halting transition starts the second phase. -/
 private def compLeftHom : tm1.stepRel.Hom (compComputer tm1 tm2).stepRel where
-  toFun := toCompCfg_left tm1 tm2
+  toFun c := ⟨c.state.elim (some (.inr tm2.q₀)) (some ∘ .inl), c.BiTape⟩
   map_rel' {a b} hab := by
     obtain ⟨_ | q, tape⟩ := a
     · cases hab
     · obtain rfl := Option.some.inj hab
       change (compComputer tm1 tm2).step _ = some _
-      simp only [step, toCompCfg_left, compComputer]
+      simp only [step, compComputer, Option.elim_some, Function.comp_apply]
       cases (tm1.tr q tape.head).2 <;> rfl
 
 /-- The second machine's steps are steps of the composed machine. -/
 private def compRightHom : tm2.stepRel.Hom (compComputer tm1 tm2).stepRel where
-  toFun := toCompCfg_right tm1 tm2
+  toFun c := ⟨c.state.map .inr, c.BiTape⟩
   map_rel' {a b} hab := by
     obtain ⟨_ | q, tape⟩ := a
     · cases hab
     · obtain rfl := Option.some.inj hab
       change (compComputer tm1 tm2).step _ = some _
-      simp only [step, toCompCfg_right, compComputer, Option.map_some]
+      simp only [step, compComputer, Option.map_some]
       cases (tm2.tr q tape.head).2 <;> rfl
 
 end compComputerLemmas
