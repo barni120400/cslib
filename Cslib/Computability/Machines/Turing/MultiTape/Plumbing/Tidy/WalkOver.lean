@@ -13,7 +13,7 @@ public import Cslib.Computability.Machines.Turing.MultiTape.Plumbing.Tidy.Helper
 # A machine that walks over the marked cells of a helper tape
 
 `walkOver d marked erase` is a machine on one work tape with its helper tape (see
-`Turing.Cfg.withHelpers`). The two heads move together by `d`, for as long as the helper cell under
+`Turing.Tapes.pair`). The two heads move together by `d`, for as long as the helper cell under
 the head is marked (`marked = true`) or blank (`marked = false`), and the machine halts on the first
 cell that is not. It never moves the input head and never outputs.
 
