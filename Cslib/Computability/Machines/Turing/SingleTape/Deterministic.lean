@@ -298,51 +298,27 @@ private def toCompCfg_left : (compComputer tm1 tm2).Cfg :=
 private def toCompCfg_right : (compComputer tm1 tm2).Cfg :=
   ⟨Option.map Sum.inr cfg2.state, cfg2.BiTape⟩
 
-/-- The left converting function commutes with steps of the machines. -/
-private theorem map_toCompCfg_left_step (hcfg1 : cfg1.state.isSome) :
-    Option.map (toCompCfg_left tm1 tm2) (tm1.step cfg1) =
-      (compComputer tm1 tm2).step (toCompCfg_left tm1 tm2 cfg1) := by
-  cases cfg1 with | mk state BiTape => cases state with
-    | none => grind
-    | some q =>
-      simp only [step, toCompCfg_left, compComputer]
-      generalize hM : tm1.tr q BiTape.head = result
-      obtain ⟨⟨wr, dir⟩, nextState⟩ := result
-      #adaptation_note
-      /-- A grind regression found moving to nightly-2026-03-31 (changes from lean#13166) -/
-      cases nextState <;> (simp_all; rfl)
-
-/-- The right converting function commutes with steps of the machines. -/
-private theorem map_toCompCfg_right_step :
-    Option.map (toCompCfg_right tm1 tm2) (tm2.step cfg2) =
-      (compComputer tm1 tm2).step (toCompCfg_right tm1 tm2 cfg2) := by
-  cases cfg2 with
-  | mk state BiTape =>
-    cases state with
-    | none => rfl
-    | some q =>
-      generalize hM : tm2.tr q BiTape.head = result
-      obtain ⟨⟨wr, dir⟩, nextState⟩ := result
-      simp only [compComputer]
-      grind [toCompCfg_right, step, compComputer]
-
 /-- The first machine's halting transition starts the second phase. -/
 private def compLeftHom : tm1.stepRel.Hom (compComputer tm1 tm2).stepRel where
   toFun := toCompCfg_left tm1 tm2
-  map_rel' := by
-    intro a b hab
-    change tm1.step a = some b at hab
-    have ha : a.state.isSome := by
-      cases a with | mk state _ => cases state <;> simp_all
-    simpa only [hab, Option.map_some] using! (map_toCompCfg_left_step tm1 tm2 a ha).symm
+  map_rel' {a b} hab := by
+    obtain ⟨_ | q, tape⟩ := a
+    · cases hab
+    · obtain rfl := Option.some.inj hab
+      change (compComputer tm1 tm2).step _ = some _
+      simp only [step, toCompCfg_left, compComputer]
+      cases (tm1.tr q tape.head).2 <;> rfl
 
 /-- The second machine's steps are steps of the composed machine. -/
 private def compRightHom : tm2.stepRel.Hom (compComputer tm1 tm2).stepRel where
   toFun := toCompCfg_right tm1 tm2
-  map_rel' := by
-    intro a b hab
-    change tm2.step a = some b at hab
-    simpa only [hab, Option.map_some] using! (map_toCompCfg_right_step tm1 tm2 a).symm
+  map_rel' {a b} hab := by
+    obtain ⟨_ | q, tape⟩ := a
+    · cases hab
+    · obtain rfl := Option.some.inj hab
+      change (compComputer tm1 tm2).step _ = some _
+      simp only [step, toCompCfg_right, compComputer, Option.map_some]
+      cases (tm2.tr q tape.head).2 <;> rfl
 
 end compComputerLemmas
 
