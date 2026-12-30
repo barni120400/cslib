@@ -9,9 +9,6 @@ module
 public import Cslib.Init
 public import Mathlib.Order.RelSeries
 
-import Mathlib.Order.Iterate
-import Mathlib.Order.SuccPred.Nat
-
 /-!
 # Reachability in a bounded number of steps
 
@@ -28,10 +25,8 @@ relation series (`RelSeries`).
 
 ## Main statements
 
-* `RelSeries.apply_le_iterate`, `SetRel.Reaches.apply_le_iterate`: a monotone bound on each
-  step gives a bound on the final value by iteration.
-* `Relation.reflTransGen_iff_exists_relSeries` characterizes the reflexive transitive closure
-  by the existence of a relation series.
+* `SetRel.exists_reaches_iff_reflTransGen`: reaching in some number of steps is the reflexive
+  transitive closure.
 * `SetRel.reachesWithin_iff`: `ReachesWithin` in terms of a relation series that stays within `s`.
 * `SetRel.ReachesWithin.trans`: reachability within `s` is transitive, and the step bounds add up.
 * `SetRel.ReachesWithin.mapRefl`: a map `f` preserves reachability if for every step of `r` from
@@ -73,36 +68,14 @@ lemma exists_of_id_union (p : RelSeries (SetRel.id ∪ r)) :
 def StaysWithin (p : RelSeries r) (s : Set α) : Prop :=
   ∀ a ∈ p, a ∈ s
 
-/-- If each step bounds the next value of `f` by applying a monotone function `g` to the
-current value, iterating `g` along the series bounds the final value. -/
-lemma apply_le_iterate [Preorder β] (p : RelSeries r) (f : α → β) {g : β → β}
-    (hg : Monotone g) (hf : ∀ x y, x ~[r] y → f y ≤ g (f x)) :
-    f p.last ≤ g^[p.length] (f p.head) := by
-  induction p using RelSeries.inductionOn' with
+/-- If `f` increases by at most one per step, it increases by at most the length of the series. -/
+lemma apply_last_le_apply_head_add (p : RelSeries r) (f : α → ℕ)
+    (hf : ∀ x y, x ~[r] y → f y ≤ f x + 1) : f p.last ≤ f p.head + p.length := by
+  induction p using inductionOn' with
   | singleton x => simp
-  | snoc p x hx ih =>
-    simpa [Function.iterate_succ_apply'] using (hf _ _ hx).trans (hg ih)
+  | snoc p x hx ih => simpa using (hf _ _ hx).trans (by lia)
 
 end RelSeries
-
-/-- Reachability gives a relation series between the two endpoints. -/
-theorem Relation.ReflTransGen.exists_relSeries {R : α → α → Prop} {a b : α}
-    (h : Relation.ReflTransGen R a b) :
-    ∃ p : RelSeries {(x, y) | R x y}, p.head = a ∧ p.last = b := by
-  induction h with
-  | refl => exact ⟨.singleton _ _, rfl, rfl⟩
-  | tail _ hstep ih =>
-    obtain ⟨p, hh, rfl⟩ := ih
-    exact ⟨p.snoc _ hstep, by simpa using hh, by simp⟩
-
-/-- Two elements are related by the reflexive transitive closure of `R` exactly when a
-relation series of `R` connects them. -/
-theorem Relation.reflTransGen_iff_exists_relSeries {R : α → α → Prop} {a b : α} :
-    Relation.ReflTransGen R a b ↔
-      ∃ p : RelSeries {(x, y) | R x y}, p.head = a ∧ p.last = b := by
-  refine ⟨Relation.ReflTransGen.exists_relSeries, ?_⟩
-  rintro ⟨p, rfl, rfl⟩
-  exact p.reflTransGen
 
 namespace SetRel
 
@@ -118,15 +91,6 @@ namespace Reaches
 /-- Every element reaches itself in zero steps. -/
 lemma refl (a : α) : r.Reaches a a 0 :=
   ⟨.singleton r a, rfl, rfl, le_rfl⟩
-
-/-- A series of length zero has equal endpoints. -/
-lemma zero (h : r.Reaches a b 0) : a = b := by
-  obtain ⟨p, rfl, rfl, hp⟩ := h
-  exact RelSeries.subsingleton_of_length_eq_zero (Nat.eq_zero_of_le_zero hp) p.head_mem p.last_mem
-
-@[simp]
-lemma zero_iff : r.Reaches a b 0 ↔ a = b :=
-  ⟨zero, fun h => h ▸ refl a⟩
 
 /-- If `a` is related to `b`, then `a` reaches `b` in one step. -/
 lemma single (h : a ~[r] b) : r.Reaches a b 1 :=
@@ -144,19 +108,11 @@ lemma mono (h : r.Reaches a b m) (hn : m ≤ n) : r.Reaches a b n :=
   let ⟨p, hh, hl, hm⟩ := h
   ⟨p, hh, hl, hm.trans hn⟩
 
-/-- Iterate a monotone one-step bound up to the step limit. The assumption `ha` ensures that
-extra iterations beyond the length of the witnessing series can only increase the bound. -/
-lemma apply_le_iterate [Preorder β] (h : r.Reaches a b n) (f : α → β) {g : β → β}
-    (hg : Monotone g) (ha : f a ≤ g (f a)) (hf : ∀ x y, x ~[r] y → f y ≤ g (f x)) :
-    f b ≤ g^[n] (f a) := by
-  obtain ⟨p, rfl, rfl, hp⟩ := h
-  exact (p.apply_le_iterate f hg hf).trans (hg.monotone_iterate_of_le_map ha hp)
-
 /-- If `f` increases by at most one per step, its total increase is bounded by the step bound. -/
 lemma apply_le_apply_add (h : r.Reaches a b n) (f : α → ℕ)
     (hf : ∀ x y, x ~[r] y → f y ≤ f x + 1) : f b ≤ f a + n := by
-  rw [← Nat.succ_iterate]
-  exact h.apply_le_iterate f (fun _ _ h => Nat.succ_le_succ h) (Nat.le_succ _) hf
+  obtain ⟨p, rfl, rfl, hp⟩ := h
+  exact (p.apply_last_le_apply_head_add f hf).trans (by lia)
 
 /-- Relation homomorphisms preserve reachability with the same step bound. -/
 lemma map (f : r.Hom r') (h : r.Reaches a b n) : r'.Reaches (f a) (f b) n :=
@@ -171,6 +127,15 @@ lemma mapRefl (f : r.Hom (SetRel.id ∪ r')) (h : r.Reaches a b n) : r'.Reaches 
   ⟨q, by simp [hqh, hh], by simp [hql, hl], hqn.trans hn⟩
 
 end Reaches
+
+/-- `a` reaches `b` in some number of steps exactly when the reflexive transitive closure of `r`
+relates them. -/
+theorem exists_reaches_iff_reflTransGen :
+    (∃ n, r.Reaches a b n) ↔ Relation.ReflTransGen (· ~[r] ·) a b := by
+  refine ⟨fun ⟨_, p, hh, hl, _⟩ => hh ▸ hl ▸ p.reflTransGen, fun h => ?_⟩
+  induction h with
+  | refl => exact ⟨0, .refl a⟩
+  | tail _ h ih => exact ih.imp' (· + 1) fun _ hn => hn.trans (.single h)
 
 /-- `r.ReachesWithin a b n s` means that `a` reaches `b` in at most `n` steps of `r` without
 leaving `s`. See `reachesWithin_iff` for the statement with a relation series. -/

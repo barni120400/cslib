@@ -91,6 +91,15 @@ lemma step_of_halt {c c' : Cfg k Symbol State input} (h : c.Halted) :
     ntm.Step c c' ↔ c' = c := by
   simp [Step, h]
 
+/-- The input head moves at most one position to the right in a single step. -/
+lemma Step.inputPos_le {c c' : Cfg k Symbol State input} (h : ntm.Step c c') :
+    (c'.inputPos : ℕ) ≤ c.inputPos + 1 := by
+  unfold Step at h
+  split at h
+  · simp [h]
+  · obtain ⟨a, _, rfl⟩ := h
+    exact val_moveInputPos_le _ _
+
 /-- The initial configuration corresponding to an input string. -/
 @[simp]
 def initCfg (ntm : MultiTapeNTM k Symbol State) (input : List Symbol) :
@@ -122,6 +131,11 @@ lemma length_output_mono (p : ntm.RunPath input) :
   intro i
   have : ntm.Step (p i.castSucc) (p i.succ) := p.step i
   grind [Step, Action.apply_output]
+
+/-- Along a run path the input head moves at most one position to the right per step. -/
+lemma inputPos_last_le (p : ntm.RunPath input) :
+    (p.last.inputPos : ℕ) ≤ p.head.inputPos + p.length :=
+  p.apply_last_le_apply_head_add (·.inputPos.val) fun _ _ h => Step.inputPos_le h
 
 /-- Once a run path is halted, its configuration stays unchanged. -/
 lemma last_eq_of_head_halted (p : ntm.RunPath input) (h : p.head.Halted) : p.last = p.head := by
