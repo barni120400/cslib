@@ -40,7 +40,7 @@ namespace Turing.MultiTapeTM
 variable {Symbol : Type*} {input : List Symbol}
 
 open scoped Classical in
-/-- The machine on one work tape with its helper tape that moves both heads by `d` while the helper
+/-- The machine that moves the heads of a work tape and its helper tape by `d` while the helper
 cell under them is marked (`marked = true`) or blank (`marked = false`), and then halts. With
 `erase = some s` it blanks the work cells it walks over, and the helper cells holding `s`. -/
 noncomputable def walkOver (d : SignType) (marked : Bool) (erase : Option Symbol := none) :

@@ -65,10 +65,9 @@ lemma markedTape_erase (hmo : mark ≠ origin) (hlx : l ≤ x) :
   by_cases hx : x = 0 <;> by_cases hz : z = x <;>
     simp [markedTape, hx, hz, hlx, hmo.symm] <;> grind
 
-/-- Started on cell `x` with the helper tape marking the cells `l, …, x`, outside of which the work
-tape is blank, `walkOver (-1) true (some mark)` walks left to cell `l - 1`, in one step per marked
-cell and one more. It blanks the work tape and leaves only the symbol on cell `0` of the helper
-tape. -/
+/-- Started on the last of the marked cells `l, …, x`, with the work tape blank elsewhere,
+`walkOver (-1) true (some mark)` halts on cell `l - 1` after one step per marked cell and one more,
+leaving both tapes blank except for cell `0` of the helper tape. -/
 theorem transformsWithinCells_walkOver_clean (hmo : mark ≠ origin) (hl : l ≤ 0) (hx : l - 1 ≤ x)
     (htape : ∀ z, tape z ≠ none → l ≤ z ∧ z ≤ x) (ha : a ≤ l - 1) (hb : x ≤ b) :
     (walkOver (-1) true (some mark)).TransformsWithinCells
